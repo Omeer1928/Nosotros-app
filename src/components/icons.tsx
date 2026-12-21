@@ -45,3 +45,11 @@ export const IconCamera = (p: P) => <Svg size={16} strokeWidth={2} {...p}><path 
 export const IconMap = (p: P) => <Svg size={20} {...p}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14M15 6v14" /></Svg>;
 export const IconShare = (p: P) => <Svg size={18} {...p}><path d="M12 3v12M7 8l5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></Svg>;
 export const IconDownload = (p: P) => <Svg size={18} {...p}><path d="M12 4v11M7 10l5 5 5-5" /><path d="M5 20h14" /></Svg>;
+export const IconFork = (p: P) => <Svg {...p}><path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v6a2 2 0 0 1-2 2M7 3v6" /><path d="M17 21V3c-2 1.5-3 4-3 7s1 4 3 4" /></Svg>;
+export const IconTree = (p: P) => <Svg {...p}><path d="M12 21v-5" /><path d="M12 3 6 11h3l-4 5h14l-4-5h3z" /></Svg>;
+export const IconBag = (p: P) => <Svg {...p}><path d="M5 8h14l-1 13H6z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></Svg>;
+export const IconPlane = (p: P) => <Svg {...p}><path d="M2.5 13.5 21 6.5l-4 13-4.5-5-5 2.5 1-4z" /><path d="m12.5 14.5 3.5-5" /></Svg>;
+export const IconStar = (p: P) => <Svg {...p}><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></Svg>;
+export const IconGift = (p: P) => <Svg {...p}><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v9h14v-9M12 8v13" /><path d="M12 8S10.5 3 8 4s.5 4 4 4zM12 8s1.5-5 4-4-.5 4-4 4z" /></Svg>;
+export const IconLink = (p: P) => <Svg size={16} {...p}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></Svg>;
+export const IconTrash = (p: P) => <Svg size={16} {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></Svg>;

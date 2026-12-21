@@ -41,13 +41,41 @@ export type CoupleDate = {
   place_lng: number | null;
   remind_offsets: number[];
   reminders_sent: number[];
+  rescheduled_at: string | null;
   repeats_weekly: boolean;
   notes: string | null;
   status: DateStatus;
   created_at: string;
 };
 
-export type Idea = { id: string; couple_id: string; title: string; done: boolean; created_at: string };
+export type Wish = {
+  id: string;
+  couple_id: string;
+  created_by: string;
+  title: string;
+  category: string;
+  place_name: string | null;
+  place_lat: number | null;
+  place_lng: number | null;
+  link: string | null;
+  notes: string | null;
+  date_id: string | null;
+  done_at: string | null;
+  created_at: string;
+};
+
+export type SpecialDate = {
+  id: string;
+  couple_id: string;
+  created_by: string;
+  title: string;
+  kind: string;
+  date: string;
+  yearly: boolean;
+  notify_days: number[];
+  notified_keys: string[];
+  created_at: string;
+};
 
 export type Memory = {
   id: string;
@@ -97,7 +125,8 @@ export type Database = {
       profiles: Table<Profile, 'id'>;
       couples: Table<Couple, 'user_a'>;
       dates: Table<CoupleDate, 'couple_id' | 'created_by' | 'title' | 'starts_at'>;
-      ideas: Table<Idea, 'couple_id' | 'title'>;
+      wishes: Table<Wish, 'couple_id' | 'created_by' | 'title'>;
+      special_dates: Table<SpecialDate, 'couple_id' | 'created_by' | 'title' | 'date'>;
       memories: Table<Memory, 'couple_id' | 'created_by' | 'title'>;
       memory_media: Table<MemoryMedia, 'memory_id' | 'couple_id' | 'path'>;
       memory_comments: Table<MemoryComment, 'memory_id' | 'couple_id' | 'author_id' | 'body'>;

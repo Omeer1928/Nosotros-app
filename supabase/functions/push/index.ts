@@ -53,14 +53,17 @@ async function handleEvent(table: string, op: string, record: Row, old: Row | nu
   if (table === 'dates' && op === 'INSERT' && record.status === 'proposed') {
     return sendTo([partner], { title: 'Nueva propuesta de cita', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
   }
-  // Contrapropuesta: la pareja cambió día/hora y la cita vuelve a estar propuesta
+  // Reprogramada: cambió el día/hora (contrapropuesta o edición de una cita aceptada)
   if (table === 'dates' && op === 'UPDATE' && record.status === 'proposed' && old?.starts_at !== record.starts_at) {
-    return sendTo([partner], { title: 'Te proponen otra fecha', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
+    return sendTo([partner], { title: 'Cita reprogramada', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
   }
   if (table === 'dates' && op === 'UPDATE' && old?.status !== record.status) {
     // Quien acepta o cancela es la pareja: se avisa a quien la propuso
     if (record.status === 'accepted') return sendTo([actor], { title: 'Cita aceptada', body: `${title} ya está en la agenda`, url: '/agenda', tag: `date-${record.id}` });
     if (record.status === 'cancelled') return sendTo([actor], { title: 'Cita cancelada', body: title, url: '/agenda', tag: `date-${record.id}` });
+  }
+  if (table === 'wishes' && op === 'INSERT') {
+    return sendTo([partner], { title: 'Nuevo deseo en la lista', body: `${title} · ${record.category}`, url: '/deseos' });
   }
   if (table === 'memories' && op === 'INSERT') {
     return sendTo([partner], { title: 'Nuevo recuerdo', body: title, url: `/recuerdo/${record.id}` });
@@ -103,13 +106,40 @@ async function handleReminders() {
   return sent;
 }
 
+/** Fechas importantes (cumpleaños, aniversarios…): aviso X días antes y el mismo día, cada año. */
+async function handleSpecialDates() {
+  const lima = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Lima' }));
+  const today = new Date(lima.getFullYear(), lima.getMonth(), lima.getDate());
+  const { data: rows } = await supabase.from('special_dates').select('*');
+  let sent = 0;
+  for (const r of rows ?? []) {
+    const [y, m, d] = (r.date as string).split('-').map(Number);
+    let next = r.yearly ? new Date(today.getFullYear(), m - 1, d) : new Date(y, m - 1, d);
+    if (r.yearly && next < today) next = new Date(today.getFullYear() + 1, m - 1, d);
+    const days = Math.round((next.getTime() - today.getTime()) / 86400_000);
+    if (days < 0 || !(r.notify_days as number[]).includes(days)) continue;
+    const key = `${next.getFullYear()}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}:${days}`;
+    if ((r.notified_keys as string[]).includes(key)) continue;
+    const couple = await members(r.couple_id);
+    if (!couple) continue;
+    sent += await sendTo([couple.user_a, couple.user_b], {
+      title: days === 0 ? `¡Hoy! ${r.title}` : `En ${days} días: ${r.title}`,
+      body: days === 0 ? 'Fecha importante de hoy' : 'Fecha importante que se acerca',
+      url: '/agenda',
+      tag: `special-${r.id}-${days}`,
+    });
+    await supabase.from('special_dates').update({ notified_keys: [...(r.notified_keys as string[]).slice(-20), key] }).eq('id', r.id);
+  }
+  return sent;
+}
+
 Deno.serve(async (req) => {
   if (req.headers.get('x-push-secret') !== Deno.env.get('PUSH_SECRET')) {
     return new Response('unauthorized', { status: 401 });
   }
   const body = await req.json();
   const sent = body.type === 'reminders'
-    ? await handleReminders()
+    ? (await handleReminders()) + (await handleSpecialDates())
     : await handleEvent(body.table, body.op, body.record, body.old_record);
   return Response.json({ sent });
 });

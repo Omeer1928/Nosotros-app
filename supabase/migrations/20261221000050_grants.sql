@@ -4,7 +4,7 @@
 grant usage on schema public to anon, authenticated;
 
 grant select, insert, update, delete on
-  public.profiles, public.couples, public.dates, public.ideas,
+  public.profiles, public.couples, public.dates,
   public.memories, public.memory_media, public.memory_comments,
   public.push_subscriptions
 to authenticated;

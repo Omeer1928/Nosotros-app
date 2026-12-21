@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import type { CoupleDate, DateStatus, Memory, MemoryComment, Profile } from '@/lib/database.types';
+import type { CoupleDate, DateStatus, Memory, MemoryComment, Profile, SpecialDate, Wish } from '@/lib/database.types';
 import { AVATARS_BUCKET, MEMORIES_BUCKET, supabase } from '@/lib/supabase';
 
 // ─── Sesión ──────────────────────────────────────────────
@@ -124,12 +124,22 @@ export function useDate(id: string | undefined) {
   });
 }
 
-/** Contrapropuesta: cambia día/hora/lugar de una cita y se la devuelve a la pareja para aceptar. */
+/**
+ * Guardar cambios de una cita existente.
+ * Si cambia el día, la hora o el lugar, vuelve a la pareja como "Reprogramada" para que la acepte.
+ */
 export function useRescheduleDate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, ...changes }: Partial<NewDate> & { id: string }) =>
-      must(await supabase.from('dates').update({ ...changes, status: 'proposed' }).eq('id', id).select().single()),
+    mutationFn: async ({ id, reprogram, ...changes }: Partial<NewDate> & { id: string; reprogram: boolean }) =>
+      must(
+        await supabase
+          .from('dates')
+          .update({ ...changes, ...(reprogram ? { status: 'proposed' as const, rescheduled_at: new Date().toISOString() } : {}) })
+          .eq('id', id)
+          .select()
+          .single(),
+      ),
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ['dates'] });
       qc.invalidateQueries({ queryKey: ['date', v.id] });
@@ -260,4 +270,64 @@ async function compress(file: File, maxWidth: number): Promise<Blob> {
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close();
   return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+}
+
+// ─── Lista de deseos ─────────────────────────────────────
+export function useWishes(coupleId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['wishes', coupleId],
+    enabled: !!coupleId,
+    queryFn: async () => must(await supabase.from('wishes').select('*').eq('couple_id', coupleId!).order('created_at', { ascending: false })),
+  });
+}
+
+export function useSaveWish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...w }: Partial<Wish> & { id?: string }) =>
+      id
+        ? must(await supabase.from('wishes').update(w).eq('id', id).select().single())
+        : must(await supabase.from('wishes').insert(w as Wish).select().single()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['wishes'] }),
+  });
+}
+
+export function useDeleteWish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('wishes').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['wishes'] }),
+  });
+}
+
+// ─── Fechas importantes ──────────────────────────────────
+export function useSpecialDates(coupleId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['special', coupleId],
+    enabled: !!coupleId,
+    queryFn: async () => must(await supabase.from('special_dates').select('*').eq('couple_id', coupleId!).order('date')),
+  });
+}
+
+export function useSaveSpecialDate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (d: Pick<SpecialDate, 'couple_id' | 'created_by' | 'title' | 'kind' | 'date' | 'yearly' | 'notify_days'>) =>
+      must(await supabase.from('special_dates').insert(d).select().single()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['special'] }),
+  });
+}
+
+export function useDeleteSpecialDate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('special_dates').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['special'] }),
+  });
 }

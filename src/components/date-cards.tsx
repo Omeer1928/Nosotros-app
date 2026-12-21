@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { useSetDateStatus } from '@/hooks/data';
 import type { CoupleDate, Profile } from '@/lib/database.types';
@@ -18,7 +18,7 @@ export function ProposalCard({ date, from }: { date: CoupleDate; from: Profile |
       <div className="flex items-center gap-3">
         <Avatar name={from?.full_name} tone="plum" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold text-plum-fg">{name} te propone una cita</p>
+          <p className="text-xs font-bold text-plum-fg">{date.rescheduled_at ? `${name} reprogramó la cita` : `${name} te propone una cita`}</p>
           <p className="mt-0.5 truncate text-[15px] font-bold">{date.title}</p>
           <p className="text-xs font-medium text-muted first-letter:uppercase">
             {fmt(date.starts_at, "EEE d MMM · h:mm a")}
@@ -53,38 +53,60 @@ export function ProposalCard({ date, from }: { date: CoupleDate; from: Profile |
   );
 }
 
-/** Fila de cita en la agenda. */
+/** Fila de cita en la agenda. Las citas propias se pueden tocar para modificarlas. */
 export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | null }) {
   const proposed = date.status === 'proposed';
   const mine = date.created_by === userId;
+  const badge = !proposed
+    ? { text: 'Aceptada', cls: 'bg-green-soft text-green-text' }
+    : mine
+      ? { text: 'Esperando', cls: 'bg-soft text-muted' }
+      : date.rescheduled_at
+        ? { text: 'Reprogramada', cls: 'bg-amber-soft text-amber-text' }
+        : { text: 'Propuesta', cls: 'bg-plum-soft text-plum-fg' };
+
+  const body = (
+    <div className="flex flex-1 items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 shadow-card dark:shadow-none">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-bold">{date.title}</p>
+        <p className="mt-0.5 truncate text-xs font-medium text-muted">
+          {fmt(date.starts_at, 'h:mm a')}
+          {date.place_name ? ` · ${date.place_name}` : ''}
+          {date.repeats_weekly ? ' · cada semana' : ''}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 whitespace-nowrap">
+          {date.place_lat != null && date.place_lng != null ? (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${date.place_lat},${date.place_lng}`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 text-xs font-bold text-accent-fg">
+              <IconPin size={13} /> Cómo llegar
+            </a>
+          ) : null}
+          {mine ? <span className="text-xs font-semibold text-muted">Modificar ›</span> : null}
+        </div>
+      </div>
+      <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', badge.cls)}>
+        {date.rescheduled_at && proposed && mine ? 'Reprogramada · esperando' : badge.text}
+      </span>
+    </div>
+  );
+
   return (
     <div className="flex items-center gap-3">
       <div className="w-11 text-center">
         <p className="text-[11px] font-semibold text-muted uppercase">{fmt(date.starts_at, 'EEE')}</p>
         <p className="text-lg font-extrabold">{fmt(date.starts_at, 'd')}</p>
       </div>
-      <div className="flex flex-1 items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 shadow-card dark:shadow-none">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-bold">{date.title}</p>
-          <p className="mt-0.5 truncate text-xs font-medium text-muted">
-            {fmt(date.starts_at, 'h:mm a')}
-            {date.place_name ? ` · ${date.place_name}` : ''}
-            {date.repeats_weekly ? ' · cada semana' : ''}
-          </p>
-          {date.place_lat != null && date.place_lng != null ? (
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${date.place_lat},${date.place_lng}`}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-accent-fg">
-              <IconPin size={13} /> Cómo llegar
-            </a>
-          ) : null}
-        </div>
-        <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', proposed ? 'bg-plum-soft text-plum-fg' : 'bg-green-soft text-green-text')}>
-          {proposed ? (mine ? 'Esperando' : 'Propuesta') : 'Aceptada'}
-        </span>
-      </div>
+      {mine ? (
+        <Link to={`/cita/${date.id}/editar`} className="flex flex-1" aria-label={`Modificar ${date.title}`}>
+          {body}
+        </Link>
+      ) : (
+        body
+      )}
     </div>
   );
 }

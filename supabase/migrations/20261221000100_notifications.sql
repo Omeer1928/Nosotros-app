@@ -54,6 +54,8 @@ create trigger dates_notify after insert or update of status, starts_at on publi
   for each row execute function public.notify_change();
 create trigger memories_notify after insert on public.memories
   for each row execute function public.notify_change();
+create trigger wishes_notify after insert on public.wishes
+  for each row execute function public.notify_change();
 
 -- (El reinicio de recordatorios al cambiar la hora está en 20261221000060_multi_reminders.sql)
 

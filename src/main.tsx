@@ -15,9 +15,11 @@ import { supabaseConfigured } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import Agenda from '@/routes/agenda';
 import Album from '@/routes/album';
+import Deseos from '@/routes/deseos';
 import Inicio from '@/routes/inicio';
 import Login from '@/routes/login';
 import NuevaCita from '@/routes/nueva-cita';
+import NuevoDeseo from '@/routes/nuevo-deseo';
 import NuevoRecuerdo from '@/routes/nuevo-recuerdo';
 import Perfil from '@/routes/perfil';
 import Recuerdo from '@/routes/recuerdo';
@@ -104,14 +106,17 @@ const router = createBrowserRouter([
       { path: '/seguridad/pin', element: <SeguridadPin /> },
       { path: '/mis-datos', element: <ProfileForm /> },
       { path: '/cita/nueva', element: <NuevaCita /> },
-      { path: '/cita/:id/otra-fecha', element: <NuevaCita /> },
+      { path: '/cita/:id/otra-fecha', element: <NuevaCita mode="counter" /> },
+      { path: '/cita/:id/editar', element: <NuevaCita mode="edit" /> },
       { path: '/recuerdo/nuevo', element: <NuevoRecuerdo /> },
+      { path: '/deseos/nuevo', element: <NuevoDeseo /> },
       { path: '/recuerdo/:id', element: <Recuerdo /> },
       {
         element: <TabLayout />,
         children: [
           { index: true, element: <Inicio /> },
           { path: '/agenda', element: <Agenda /> },
+          { path: '/deseos', element: <Deseos /> },
           { path: '/album', element: <Album /> },
           { path: '/perfil', element: <Perfil /> },
         ],

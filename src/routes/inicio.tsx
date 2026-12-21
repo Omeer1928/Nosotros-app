@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { ProposalCard } from '@/components/date-cards';
-import { IconBell, IconBulb, IconCalendar, IconChevron, IconImage } from '@/components/icons';
+import { IconBell, IconCalendar, IconChevron, IconGift, IconImage, IconStar } from '@/components/icons';
 import { InstallBanner } from '@/components/install-banner';
 import { Avatar, Card, Page, Title } from '@/components/ui';
 import { useApp } from '@/hooks/app';
-import { coverOf, useDates, useMemories, useSignedUrls } from '@/hooks/data';
+import { coverOf, useDates, useMemories, useSignedUrls, useSpecialDates, useWishes } from '@/hooks/data';
 import { firstName, fmt, relationshipStats } from '@/lib/dates';
+import { daysLabel, upcomingSpecialDates } from '@/lib/special';
 import { AVATARS_BUCKET, MEMORIES_BUCKET } from '@/lib/supabase';
 
 export default function Inicio() {
@@ -16,6 +17,10 @@ export default function Inicio() {
   const memories = useMemories(couple?.id);
   const [now] = useState(() => new Date());
   const avatars = useSignedUrls(AVATARS_BUCKET, [me?.avatar_path, partner?.avatar_path]);
+  const special = useSpecialDates(couple?.id);
+  const wishes = useWishes(couple?.id);
+  const nextSpecial = upcomingSpecialDates(special.data ?? [], me, partner, couple, now)[0];
+  const pendingWishes = (wishes.data ?? []).filter((w) => !w.done_at).length;
 
   const all = dates.data ?? [];
   const pending = all.filter((d) => d.status === 'proposed' && d.created_by !== userId);
@@ -84,7 +89,7 @@ export default function Inicio() {
         {[
           { to: '/cita/nueva', label: 'Nueva cita', cls: 'bg-accent-soft text-accent-fg', Icon: IconCalendar },
           { to: '/recuerdo/nuevo', label: 'Recuerdo', cls: 'bg-plum-soft text-plum-fg', Icon: IconImage },
-          { to: '/agenda', label: 'Agenda', cls: 'bg-amber-soft text-amber-text', Icon: IconBulb },
+          { to: '/deseos', label: pendingWishes ? `Deseos · ${pendingWishes}` : 'Deseos', cls: 'bg-amber-soft text-amber-text', Icon: IconStar },
         ].map(({ to, label, cls, Icon }) => (
           <Link key={to} to={to} className="flex flex-col items-center gap-2 text-[13px] font-semibold">
             <span className={`flex size-14 items-center justify-center rounded-[20px] transition active:scale-95 ${cls}`}>
@@ -121,6 +126,22 @@ export default function Inicio() {
           <Card className="text-[13px] font-semibold text-muted">Aún no hay citas aceptadas. ¡Propón una!</Card>
         )}
       </section>
+
+      {nextSpecial && nextSpecial.days <= 60 ? (
+        <Link to="/deseos?tab=fechas">
+          <Card className="flex items-center gap-3.5 p-3.5">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-soft text-amber-text">
+              <IconGift size={22} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-amber-text">Próxima fecha importante</p>
+              <p className="mt-0.5 truncate text-[15px] font-bold">{nextSpecial.title}</p>
+              <p className="text-[13px] text-muted first-letter:uppercase">{fmt(nextSpecial.next, "EEEE d 'de' MMMM")}</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-white">{daysLabel(nextSpecial.days)}</span>
+          </Card>
+        </Link>
+      ) : null}
 
       {lastYear ? (
         <Link to={`/recuerdo/${lastYear.id}`}>
