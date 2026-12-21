@@ -106,7 +106,7 @@ export function useDates(coupleId: string | null | undefined) {
   });
 }
 
-type NewDate = Pick<CoupleDate, 'couple_id' | 'created_by' | 'title' | 'category' | 'starts_at' | 'place_name' | 'remind_minutes' | 'repeats_weekly' | 'notes'>;
+type NewDate = Pick<CoupleDate, 'couple_id' | 'created_by' | 'title' | 'category' | 'starts_at' | 'place_name' | 'place_lat' | 'place_lng' | 'remind_offsets' | 'repeats_weekly' | 'notes'>;
 
 export function useCreateDate() {
   const qc = useQueryClient();

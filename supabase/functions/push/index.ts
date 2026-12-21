@@ -64,30 +64,37 @@ async function handleEvent(table: string, op: string, record: Row, old: Row | nu
   return 0;
 }
 
+const offsetLabel = (min: number) =>
+  min === 0 ? '¡Es ahora!' : min < 60 ? `En ${min} min` : min < 1440 ? `En ${min / 60} h` : min === 1440 ? 'Mañana' : `En ${Math.round(min / 1440)} días`;
+
+/** Envía los recordatorios que ya tocan (una cita puede tener varios: 1 día antes, 1 h antes…). */
 async function handleReminders() {
-  const now = new Date();
-  const { data: due } = await supabase
+  const now = Date.now();
+  const { data: upcoming } = await supabase
     .from('dates')
     .select('*')
     .eq('status', 'accepted')
-    .is('reminder_sent_at', null)
-    .gt('starts_at', now.toISOString())
-    .lte('starts_at', new Date(now.getTime() + 2 * 86400_000).toISOString());
+    .gt('starts_at', new Date(now - 5 * 60_000).toISOString())
+    .lte('starts_at', new Date(now + 15 * 86400_000).toISOString());
 
   let sent = 0;
-  for (const d of due ?? []) {
-    const fireAt = new Date(d.starts_at).getTime() - d.remind_minutes * 60_000;
-    if (fireAt > now.getTime()) continue;
+  for (const d of upcoming ?? []) {
+    const start = new Date(d.starts_at).getTime();
+    const already: number[] = d.reminders_sent ?? [];
+    const due = (d.remind_offsets as number[]).filter((o) => !already.includes(o) && start - o * 60_000 <= now);
+    if (!due.length) continue;
+    // Si varios vencieron a la vez (p. ej. la cita se creó tarde), se envía solo el más cercano
+    const closest = Math.min(...due);
     const couple = await members(d.couple_id);
     if (!couple) continue;
-    const when = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d.starts_at));
+    const when = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(start));
     sent += await sendTo([couple.user_a, couple.user_b], {
-      title: `Recordatorio: ${d.title}`,
+      title: `${offsetLabel(closest)}: ${d.title}`,
       body: `${when}${d.place_name ? ` · ${d.place_name}` : ''}`,
       url: '/agenda',
-      tag: `reminder-${d.id}`,
+      tag: `reminder-${d.id}-${closest}`,
     });
-    await supabase.from('dates').update({ reminder_sent_at: now.toISOString() }).eq('id', d.id);
+    await supabase.from('dates').update({ reminders_sent: [...already, ...due] }).eq('id', d.id);
   }
   return sent;
 }

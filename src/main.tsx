@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode, useEffect, useRef } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -24,7 +24,7 @@ import Recuerdo from '@/routes/recuerdo';
 import SeguridadPin from '@/routes/seguridad-pin';
 import Setup from '@/routes/setup';
 import Vincular from '@/routes/vincular';
-import { useLock, useSettings } from '@/stores/settings';
+import { inactiveFor, touchActivity, useLock, useSettings } from '@/stores/settings';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true } } });
 
@@ -36,16 +36,34 @@ function Gate() {
   const { unlocked, setUnlocked } = useLock();
   useTheme();
 
-  // Se vuelve a bloquear si la app pasa más de 30 s en segundo plano
-  const hiddenAt = useRef<number | null>(null);
+  // Registra actividad y vuelve a pedir el PIN solo tras el tiempo elegido en Perfil (5 min por defecto)
+  const lockAfterMin = useSettings((s) => s.lockAfterMin);
   useEffect(() => {
-    const onVis = () => {
-      if (document.hidden) hiddenAt.current = Date.now();
-      else if (hiddenAt.current && Date.now() - hiddenAt.current > 30_000) setUnlocked(false);
+    let last = 0;
+    const onActivity = () => {
+      if (Date.now() - last > 15_000) {
+        last = Date.now();
+        if (useLock.getState().unlocked) touchActivity();
+      }
     };
+    const onVis = () => {
+      if (document.hidden) {
+        if (useLock.getState().unlocked) touchActivity();
+      } else if (inactiveFor() > lockAfterMin * 60_000) {
+        setUnlocked(false);
+      }
+    };
+    window.addEventListener('pointerdown', onActivity);
+    window.addEventListener('keydown', onActivity);
+    window.addEventListener('pagehide', onVis);
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, [setUnlocked]);
+    return () => {
+      window.removeEventListener('pointerdown', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      window.removeEventListener('pagehide', onVis);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [lockAfterMin, setUnlocked]);
 
   if (!ready) return <Spinner />;
 

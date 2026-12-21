@@ -55,20 +55,7 @@ create trigger dates_notify after insert or update of status on public.dates
 create trigger memories_notify after insert on public.memories
   for each row execute function public.notify_change();
 
--- Si cambia la hora de una cita, el recordatorio se vuelve a enviar
-create or replace function public.reset_reminder()
-returns trigger
-language plpgsql
-as $$
-begin
-  if new.starts_at is distinct from old.starts_at or new.remind_minutes is distinct from old.remind_minutes then
-    new.reminder_sent_at := null;
-  end if;
-  return new;
-end;
-$$;
-create trigger dates_reset_reminder before update on public.dates
-  for each row execute function public.reset_reminder();
+-- (El reinicio de recordatorios al cambiar la hora está en 20261221000060_multi_reminders.sql)
 
 -- Recordatorios: cada 5 minutos la función revisa las citas que se acercan
 select cron.schedule(

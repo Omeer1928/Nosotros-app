@@ -39,11 +39,11 @@ export type CoupleDate = {
   place_name: string | null;
   place_lat: number | null;
   place_lng: number | null;
-  remind_minutes: number;
+  remind_offsets: number[];
+  reminders_sent: number[];
   repeats_weekly: boolean;
   notes: string | null;
   status: DateStatus;
-  reminder_sent_at: string | null;
   created_at: string;
 };
 

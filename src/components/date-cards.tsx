@@ -4,7 +4,7 @@ import { useSetDateStatus } from '@/hooks/data';
 import type { CoupleDate, Profile } from '@/lib/database.types';
 import { firstName, fmt } from '@/lib/dates';
 
-import { IconCalendar, IconCheck } from './icons';
+import { IconCalendar, IconCheck, IconPin } from './icons';
 import { Avatar } from './ui';
 import { cx } from '@/lib/cx';
 
@@ -56,6 +56,15 @@ export function DateRow({ date }: { date: CoupleDate }) {
             {date.place_name ? ` · ${date.place_name}` : ''}
             {date.repeats_weekly ? ' · cada semana' : ''}
           </p>
+          {date.place_lat != null && date.place_lng != null ? (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${date.place_lat},${date.place_lng}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-accent-fg">
+              <IconPin size={13} /> Cómo llegar
+            </a>
+          ) : null}
         </div>
         <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', proposed ? 'bg-plum-soft text-plum-fg' : 'bg-green-soft text-green-text')}>
           {proposed ? 'Propuesta' : 'Aceptada'}

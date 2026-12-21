@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { IconBell, IconCalendar, IconFingerprint, IconHeart, IconLock, IconLogout, IconMoon, IconUnlink, IconUser } from '@/components/icons';
+import { IconBell, IconCalendar, IconClock, IconFingerprint, IconHeart, IconLock, IconLogout, IconMoon, IconUnlink, IconUser } from '@/components/icons';
 import { InstallBanner } from '@/components/install-banner';
 import { Avatar, Card, IconBadge, Page, Row, Switch, Title } from '@/components/ui';
 import { useApp } from '@/hooks/app';
@@ -122,7 +122,27 @@ export default function Perfil() {
             <Row icon={<IconBadge tone="plum"><IconMoon /></IconBadge>} label="Modo oscuro" right={<Switch label="Modo oscuro" checked={dark} onChange={(v) => s.setThemeMode(v ? 'dark' : 'light')} />} />
             <Row icon={<IconBadge tone="plum"><IconLock /></IconBadge>} label="PIN de acceso" right={<Switch label="PIN de acceso" checked={s.lockEnabled} onChange={toggleLock} />} last={!s.lockEnabled} />
             {s.lockEnabled ? (
-              <Row icon={<IconBadge tone="plum"><IconFingerprint size={17} strokeWidth={1.9} /></IconBadge>} label="Huella o Face ID" right={<Switch label="Huella o Face ID" checked={!!s.passkeyId} onChange={toggleBio} />} last />
+              <>
+                <Row
+                  icon={<IconBadge tone="plum"><IconClock size={17} /></IconBadge>}
+                  label="Pedir PIN tras"
+                  right={
+                    <select
+                      aria-label="Pedir PIN después de"
+                      value={s.lockAfterMin}
+                      onChange={(e) => s.setLockAfterMin(Number(e.target.value))}
+                      className="rounded-lg bg-soft px-2 py-1.5 text-sm font-semibold text-ink outline-none">
+                      <option value={0}>Siempre</option>
+                      <option value={1}>1 min</option>
+                      <option value={5}>5 min</option>
+                      <option value={15}>15 min</option>
+                      <option value={60}>1 hora</option>
+                      <option value={480}>8 horas</option>
+                    </select>
+                  }
+                />
+                <Row icon={<IconBadge tone="plum"><IconFingerprint size={17} strokeWidth={1.9} /></IconBadge>} label="Huella o Face ID" right={<Switch label="Huella o Face ID" checked={!!s.passkeyId} onChange={toggleBio} />} last />
+              </>
             ) : null}
           </Card>
           {note ? <p role="status" className="rounded-2xl bg-amber-soft px-4 py-3 text-[13px] font-semibold text-amber-text">{note}</p> : null}

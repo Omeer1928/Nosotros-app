@@ -1,19 +1,28 @@
-import { addDays, format } from 'date-fns';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { format, isSameDay } from 'date-fns';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { IconBell, IconCalendar, IconClock, IconPin } from '@/components/icons';
-import { Button, Card, Chip, IconBadge, Page, Switch, TextArea, TopBar } from '@/components/ui';
+import { IconBell, IconClock, IconMap, IconPin } from '@/components/icons';
+import type { Place } from '@/components/location-picker';
+import { MonthCalendar } from '@/components/month-calendar';
+import { Button, Card, Chip, Field, IconBadge, Page, Spinner, Switch, TextArea, TopBar } from '@/components/ui';
 import { useApp } from '@/hooks/app';
 import { useCreateDate } from '@/hooks/data';
-import { firstName, toIso } from '@/lib/dates';
+import { firstName, fmt, toIso } from '@/lib/dates';
 
-const CATEGORIES = ['Cena', 'Cine', 'Viaje', 'En casa', 'Aventura'];
+// El mapa (Leaflet) se descarga solo cuando se abre
+const LocationPicker = lazy(() => import('@/components/location-picker'));
+
+const CATEGORIES = ['Cena', 'Cine', 'Viaje', 'En casa', 'Aventura', 'Otro'];
 const REMINDERS = [
+  { label: '1 semana antes', min: 10080 },
   { label: '1 día antes', min: 1440 },
-  { label: '2 h antes', min: 120 },
+  { label: '3 h antes', min: 180 },
+  { label: '1 h antes', min: 60 },
   { label: '30 min antes', min: 30 },
+  { label: 'A la hora', min: 0 },
 ];
+const QUICK_TIMES = ['12:00', '13:00', '19:00', '20:00', '21:00'];
 
 export default function NuevaCita() {
   const navigate = useNavigate();
@@ -21,79 +30,135 @@ export default function NuevaCita() {
   const { userId, couple, partner } = useApp();
   const create = useCreateDate();
 
-  const [today] = useState(() => format(new Date(), 'yyyy-MM-dd'));
+  const [now] = useState(() => new Date());
   const [title, setTitle] = useState(params.get('titulo') ?? '');
   const [category, setCategory] = useState('Cena');
-  const [day, setDay] = useState(() => format(addDays(new Date(), 1), 'yyyy-MM-dd'));
+  const [day, setDay] = useState<Date | null>(null);
   const [time, setTime] = useState('20:00');
-  const [place, setPlace] = useState('');
-  const [remind, setRemind] = useState(120);
+  const [placeName, setPlaceName] = useState('');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [reminders, setReminders] = useState<number[]>([1440, 60]);
   const [weekly, setWeekly] = useState(false);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const toggleReminder = (min: number) =>
+    setReminders((r) => (r.includes(min) ? r.filter((x) => x !== min) : [...r, min].sort((a, b) => b - a)));
+
+  // El botón siempre está activo: si falta algo, se explica qué (en vez de quedar gris sin aviso)
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!couple || !userId) return;
-    const startsAt = toIso(day, time);
-    if (new Date(startsAt) < new Date()) return setError('Elige una fecha y hora futuras');
+    setError(null);
+    if (!couple || !userId) return setError('Aún no estás vinculado con tu pareja.');
+    if (!title.trim()) return setError('Escribe qué van a hacer (por ejemplo, "Cena en Barranco").');
+    if (!day) return setError('Elige el día en el calendario.');
+    const startsAt = toIso(format(day, 'yyyy-MM-dd'), time);
+    if (new Date(startsAt) <= new Date()) return setError('Esa hora ya pasó. Elige una hora futura.');
     create.mutate(
-      { couple_id: couple.id, created_by: userId, title: title.trim(), category, starts_at: startsAt, place_name: place.trim() || null, remind_minutes: remind, repeats_weekly: weekly, notes: notes.trim() || null },
+      {
+        couple_id: couple.id, created_by: userId, title: title.trim(), category, starts_at: startsAt,
+        place_name: placeName.trim() || null, place_lat: coords?.lat ?? null, place_lng: coords?.lng ?? null,
+        remind_offsets: reminders, repeats_weekly: weekly, notes: notes.trim() || null,
+      },
       { onSuccess: () => navigate('/agenda', { replace: true }), onError: (err) => setError(err.message) },
     );
   };
 
-  const row = (icon: ReactNode, label: string, control: ReactNode, last = false) => (
-    <label className={`flex items-center gap-3.5 py-3 ${last ? '' : 'border-b border-line'}`}>
-      {icon}
-      <span className="flex-1 text-sm font-medium text-muted">{label}</span>
-      {control}
-    </label>
-  );
-  const inline = 'bg-transparent text-right text-[15px] font-semibold text-ink outline-none';
+  const onPlace = (p: Place) => {
+    setPlaceName(p.name);
+    setCoords({ lat: p.lat, lng: p.lng });
+    setMapOpen(false);
+  };
 
   return (
     <Page className="md:max-w-lg">
       <TopBar title="Nueva cita" close />
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <input
-          aria-label="Título de la cita"
-          required
-          maxLength={120}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="¿Qué van a hacer?"
-          className="w-full bg-transparent text-[28px] font-extrabold tracking-tight outline-none placeholder:text-muted"
-        />
+      <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+        <Field label="¿Qué van a hacer?" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ej. cena, cine, picnic en el parque…" />
 
         <div className="flex flex-wrap gap-2">
           {CATEGORIES.map((c) => <Chip key={c} label={c} selected={category === c} onClick={() => setCategory(c)} />)}
         </div>
 
-        <Card className="py-1">
-          {row(<IconBadge><IconCalendar size={18} /></IconBadge>, 'Fecha', <input type="date" required value={day} min={today} onChange={(e) => setDay(e.target.value)} className={inline} />)}
-          {row(<IconBadge><IconClock /></IconBadge>, 'Hora', <input type="time" required value={time} onChange={(e) => setTime(e.target.value)} className={inline} />)}
-          {row(<IconBadge><IconPin /></IconBadge>, 'Lugar', <input value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Opcional" className={`${inline} w-40 placeholder:text-muted`} />)}
-          {row(
-            <IconBadge tone="plum"><IconBell size={18} /></IconBadge>,
-            'Recordatorio',
-            <select value={remind} onChange={(e) => setRemind(Number(e.target.value))} className={`${inline} appearance-none`}>
-              {REMINDERS.map((r) => <option key={r.min} value={r.min}>{r.label}</option>)}
-            </select>,
-          )}
-          <div className="flex items-center gap-3.5 py-3">
-            <IconBadge tone="plum"><IconCalendar size={18} /></IconBadge>
-            <span className="flex-1 text-sm font-medium text-muted">Repetir cada semana</span>
-            <Switch checked={weekly} onChange={setWeekly} label="Repetir cada semana" />
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[13px] font-semibold text-muted">Día</h2>
+          <Card className="rounded-[26px] px-3">
+            <MonthCalendar size="lg" selected={day} onSelect={setDay} minDate={now} />
+          </Card>
+          <p className="px-1 text-sm font-semibold first-letter:uppercase">
+            {day ? fmt(day, "EEEE d 'de' MMMM") : <span className="text-muted">Toca un día del calendario</span>}
+          </p>
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-muted"><IconClock size={15} /> Hora</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="time"
+              aria-label="Hora"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className="h-[46px] rounded-xl border border-line bg-surface px-3 text-base font-bold outline-none focus:border-accent-fg"
+            />
+            {QUICK_TIMES.map((t) => (
+              <Chip key={t} label={fmt(`2000-01-01T${t}:00`, 'h:mm a')} selected={time === t} onClick={() => setTime(t)} />
+            ))}
           </div>
+          {day && isSameDay(day, now) ? <p className="px-1 text-xs text-muted">Es para hoy: elige una hora después de las {fmt(now, 'h:mm a')}.</p> : null}
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-muted"><IconPin size={15} /> Lugar</h2>
+          <div className="flex gap-2">
+            <input
+              aria-label="Lugar"
+              value={placeName}
+              onChange={(e) => {
+                setPlaceName(e.target.value);
+                setCoords(null);
+              }}
+              placeholder="Escribe el lugar (opcional)"
+              className="h-[50px] min-w-0 flex-1 rounded-[14px] border border-line bg-surface px-4 text-[15px] outline-none placeholder:text-muted focus:border-accent-fg"
+            />
+            <button type="button" onClick={() => setMapOpen(true)} className="flex h-[50px] shrink-0 items-center gap-2 rounded-[14px] bg-plum-soft px-4 text-sm font-bold text-plum-fg">
+              <IconMap size={18} /> Mapa
+            </button>
+          </div>
+          {coords ? (
+            <p className="flex items-center gap-1.5 px-1 text-xs font-semibold text-green-text">
+              <IconPin size={14} /> Ubicación marcada en el mapa
+              <button type="button" onClick={() => setCoords(null)} className="ml-1 text-muted underline">quitar</button>
+            </p>
+          ) : null}
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-muted"><IconBell size={15} /> Recordatorios <span className="font-normal">(puedes elegir varios)</span></h2>
+          <div className="flex flex-wrap gap-2">
+            {REMINDERS.map((r) => <Chip key={r.min} label={r.label} selected={reminders.includes(r.min)} onClick={() => toggleReminder(r.min)} />)}
+          </div>
+          {!reminders.length ? <p className="px-1 text-xs text-muted">Sin recordatorios para esta cita.</p> : null}
+        </section>
+
+        <Card className="flex items-center gap-3.5 py-3">
+          <IconBadge tone="plum"><IconClock size={18} /></IconBadge>
+          <span className="flex-1 text-[15px] font-semibold">Repetir cada semana</span>
+          <Switch checked={weekly} onChange={setWeekly} label="Repetir cada semana" />
         </Card>
 
         <TextArea label="Notas" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reservar mesa en la terraza" />
 
-        {error ? <p role="alert" className="text-sm font-semibold text-red-text">{error}</p> : null}
-        <Button type="submit" loading={create.isPending} disabled={!title.trim()}>Proponer cita</Button>
-        <p className="text-center text-xs text-muted">{firstName(partner?.full_name) || 'Tu pareja'} recibirá un aviso para aceptarla</p>
+        {error ? <p role="alert" className="rounded-2xl bg-red-soft px-4 py-3 text-sm font-semibold text-red-text">{error}</p> : null}
+        <Button type="submit" loading={create.isPending}>Proponer cita</Button>
+        <p className="-mt-2 text-center text-xs text-muted">{firstName(partner?.full_name) || 'Tu pareja'} recibirá un aviso para aceptarla</p>
       </form>
+
+      {mapOpen ? (
+        <Suspense fallback={<div className="fixed inset-0 z-50 bg-bg"><Spinner /></div>}>
+          <LocationPicker initial={coords ? { ...coords, name: placeName } : null} onClose={() => setMapOpen(false)} onConfirm={onPlace} />
+        </Suspense>
+      ) : null}
     </Page>
   );
 }
