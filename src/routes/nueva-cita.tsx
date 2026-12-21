@@ -1,13 +1,14 @@
 import { format, isSameDay } from 'date-fns';
 import { lazy, Suspense, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { IconBell, IconClock, IconMap, IconPin } from '@/components/icons';
 import type { Place } from '@/components/location-picker';
 import { MonthCalendar } from '@/components/month-calendar';
 import { Button, Card, Chip, Field, IconBadge, Page, Spinner, Switch, TextArea, TopBar } from '@/components/ui';
 import { useApp } from '@/hooks/app';
-import { useCreateDate } from '@/hooks/data';
+import { useCreateDate, useDate, useRescheduleDate } from '@/hooks/data';
+import type { CoupleDate } from '@/lib/database.types';
 import { firstName, fmt, toIso } from '@/lib/dates';
 
 // El mapa (Leaflet) se descarga solo cuando se abre
@@ -24,23 +25,35 @@ const REMINDERS = [
 ];
 const QUICK_TIMES = ['12:00', '13:00', '19:00', '20:00', '21:00'];
 
+/** /cita/nueva crea una cita; /cita/:id/otra-fecha propone otro día u hora para una existente. */
 export default function NuevaCita() {
+  const { id } = useParams();
+  const existing = useDate(id);
+  if (id && !existing.data) return <Spinner />;
+  return <DateForm key={id ?? 'new'} existing={existing.data ?? null} />;
+}
+
+function DateForm({ existing }: { existing: CoupleDate | null }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { userId, couple, partner } = useApp();
   const create = useCreateDate();
+  const reschedule = useRescheduleDate();
+  const start = existing ? new Date(existing.starts_at) : null;
 
   const [now] = useState(() => new Date());
-  const [title, setTitle] = useState(params.get('titulo') ?? '');
-  const [category, setCategory] = useState('Cena');
-  const [day, setDay] = useState<Date | null>(null);
-  const [time, setTime] = useState('20:00');
-  const [placeName, setPlaceName] = useState('');
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [title, setTitle] = useState(existing?.title ?? params.get('titulo') ?? '');
+  const [category, setCategory] = useState(existing?.category ?? 'Cena');
+  const [day, setDay] = useState<Date | null>(start && start > now ? start : null);
+  const [time, setTime] = useState(start ? format(start, 'HH:mm') : '20:00');
+  const [placeName, setPlaceName] = useState(existing?.place_name ?? '');
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+    existing?.place_lat != null && existing.place_lng != null ? { lat: existing.place_lat, lng: existing.place_lng } : null,
+  );
   const [mapOpen, setMapOpen] = useState(false);
-  const [reminders, setReminders] = useState<number[]>([1440, 60]);
-  const [weekly, setWeekly] = useState(false);
-  const [notes, setNotes] = useState('');
+  const [reminders, setReminders] = useState<number[]>(existing?.remind_offsets ?? [1440, 60]);
+  const [weekly, setWeekly] = useState(existing?.repeats_weekly ?? false);
+  const [notes, setNotes] = useState(existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const toggleReminder = (min: number) =>
@@ -55,14 +68,15 @@ export default function NuevaCita() {
     if (!day) return setError('Elige el día en el calendario.');
     const startsAt = toIso(format(day, 'yyyy-MM-dd'), time);
     if (new Date(startsAt) <= new Date()) return setError('Esa hora ya pasó. Elige una hora futura.');
-    create.mutate(
-      {
-        couple_id: couple.id, created_by: userId, title: title.trim(), category, starts_at: startsAt,
-        place_name: placeName.trim() || null, place_lat: coords?.lat ?? null, place_lng: coords?.lng ?? null,
-        remind_offsets: reminders, repeats_weekly: weekly, notes: notes.trim() || null,
-      },
-      { onSuccess: () => navigate('/agenda', { replace: true }), onError: (err) => setError(err.message) },
-    );
+    const values = {
+      couple_id: couple.id, created_by: userId, title: title.trim(), category, starts_at: startsAt,
+      place_name: placeName.trim() || null, place_lat: coords?.lat ?? null, place_lng: coords?.lng ?? null,
+      remind_offsets: reminders, repeats_weekly: weekly, notes: notes.trim() || null,
+    };
+    const done = { onSuccess: () => navigate('/agenda', { replace: true }), onError: (err: Error) => setError(err.message) };
+    // Contrapropuesta: la misma cita vuelve a la pareja como propuesta tuya (no se cancela)
+    if (existing) reschedule.mutate({ id: existing.id, ...values }, done);
+    else create.mutate(values, done);
   };
 
   const onPlace = (p: Place) => {
@@ -73,7 +87,12 @@ export default function NuevaCita() {
 
   return (
     <Page className="md:max-w-lg">
-      <TopBar title="Nueva cita" close />
+      <TopBar title={existing ? 'Proponer otra fecha' : 'Nueva cita'} close />
+      {existing ? (
+        <p className="rounded-2xl bg-plum-soft px-4 py-3 text-sm text-ink2">
+          Cambia el día, la hora o el lugar. {firstName(partner?.full_name) || 'Tu pareja'} recibirá la nueva propuesta para aceptarla.
+        </p>
+      ) : null}
       <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
         <Field label="¿Qué van a hacer?" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ej. cena, cine, picnic en el parque…" />
 
@@ -150,7 +169,7 @@ export default function NuevaCita() {
         <TextArea label="Notas" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reservar mesa en la terraza" />
 
         {error ? <p role="alert" className="rounded-2xl bg-red-soft px-4 py-3 text-sm font-semibold text-red-text">{error}</p> : null}
-        <Button type="submit" loading={create.isPending}>Proponer cita</Button>
+        <Button type="submit" loading={create.isPending || reschedule.isPending}>{existing ? 'Enviar nueva propuesta' : 'Proponer cita'}</Button>
         <p className="-mt-2 text-center text-xs text-muted">{firstName(partner?.full_name) || 'Tu pareja'} recibirá un aviso para aceptarla</p>
       </form>
 

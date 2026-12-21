@@ -50,7 +50,7 @@ begin
 end;
 $$;
 
-create trigger dates_notify after insert or update of status on public.dates
+create trigger dates_notify after insert or update of status, starts_at on public.dates
   for each row execute function public.notify_change();
 create trigger memories_notify after insert on public.memories
   for each row execute function public.notify_change();

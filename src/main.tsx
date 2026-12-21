@@ -104,6 +104,7 @@ const router = createBrowserRouter([
       { path: '/seguridad/pin', element: <SeguridadPin /> },
       { path: '/mis-datos', element: <ProfileForm /> },
       { path: '/cita/nueva', element: <NuevaCita /> },
+      { path: '/cita/:id/otra-fecha', element: <NuevaCita /> },
       { path: '/recuerdo/nuevo', element: <NuevoRecuerdo /> },
       { path: '/recuerdo/:id', element: <Recuerdo /> },
       {

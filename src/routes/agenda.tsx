@@ -43,7 +43,7 @@ export default function Agenda() {
           ))}
           <section className="flex flex-col gap-2.5">
             <h2 className="text-lg font-bold first-letter:uppercase">{selected ? fmt(selected, "EEEE d 'de' MMMM") : 'Próximas'}</h2>
-            {visible.length ? visible.map((d) => <DateRow key={d.id} date={d} />) : <Empty text={dates.isLoading ? 'Cargando…' : 'No hay citas para estos días'} />}
+            {visible.length ? visible.map((d) => <DateRow key={d.id} date={d} userId={userId} />) : <Empty text={dates.isLoading ? 'Cargando…' : 'No hay citas para estos días'} />}
           </section>
         </div>
       </div>

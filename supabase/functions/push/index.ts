@@ -53,6 +53,10 @@ async function handleEvent(table: string, op: string, record: Row, old: Row | nu
   if (table === 'dates' && op === 'INSERT' && record.status === 'proposed') {
     return sendTo([partner], { title: 'Nueva propuesta de cita', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
   }
+  // Contrapropuesta: la pareja cambió día/hora y la cita vuelve a estar propuesta
+  if (table === 'dates' && op === 'UPDATE' && record.status === 'proposed' && old?.starts_at !== record.starts_at) {
+    return sendTo([partner], { title: 'Te proponen otra fecha', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
+  }
   if (table === 'dates' && op === 'UPDATE' && old?.status !== record.status) {
     // Quien acepta o cancela es la pareja: se avisa a quien la propuso
     if (record.status === 'accepted') return sendTo([actor], { title: 'Cita aceptada', body: `${title} ya está en la agenda`, url: '/agenda', tag: `date-${record.id}` });

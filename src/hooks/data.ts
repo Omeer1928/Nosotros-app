@@ -116,6 +116,27 @@ export function useCreateDate() {
   });
 }
 
+export function useDate(id: string | undefined) {
+  return useQuery({
+    queryKey: ['date', id],
+    enabled: !!id,
+    queryFn: async () => must(await supabase.from('dates').select('*').eq('id', id!).single()),
+  });
+}
+
+/** Contrapropuesta: cambia día/hora/lugar de una cita y se la devuelve a la pareja para aceptar. */
+export function useRescheduleDate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...changes }: Partial<NewDate> & { id: string }) =>
+      must(await supabase.from('dates').update({ ...changes, status: 'proposed' }).eq('id', id).select().single()),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['dates'] });
+      qc.invalidateQueries({ queryKey: ['date', v.id] });
+    },
+  });
+}
+
 export function useSetDateStatus() {
   const qc = useQueryClient();
   return useMutation({
