@@ -46,7 +46,9 @@ npm run dev                    # http://localhost:5173
 ## Supabase (base de datos)
 
 1. Crea un proyecto en https://supabase.com.
-2. **SQL Editor** → pega y ejecuta `supabase/migrations/20261221000000_init.sql`.
+2. **SQL Editor** → pega y ejecuta, en orden:
+   - `supabase/migrations/20261221000000_init.sql` (tablas, RLS, vinculación, fotos)
+   - `supabase/migrations/20261221000050_grants.sql` (permisos; sin esto sale *permission denied for table …*)
 3. **Ingreso por correo:** con la plantilla por defecto llega un **enlace** que inicia sesión al tocarlo. Para que además llegue un **código** (útil en el iPhone con la app instalada) hay que configurar SMTP propio (Authentication → Emails → SMTP Settings, por ejemplo con Resend) y agregar `{{ .Token }}` en la plantilla *Magic link or OTP*.
 4. **Authentication → URL Configuration**: Site URL = la URL de Vercel (o `http://localhost:5173` mientras pruebas) y en Redirect URLs agrega `http://localhost:5173/**` y la de Vercel.
 5. **Project Settings → API Keys**: copia la URL y la *publishable key* a `.env.local`.
