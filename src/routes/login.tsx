@@ -18,7 +18,8 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithOtp({ email: clean });
+    // El correo trae un enlace (y un código si la plantilla lo incluye): ambos sirven para entrar
+    const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { emailRedirectTo: window.location.origin } });
     setLoading(false);
     if (error) setError(error.message);
     else setSent(true);
@@ -46,12 +47,17 @@ export default function Login() {
       <form onSubmit={sent ? verify : send} className="mt-6 flex flex-col gap-3.5">
         <Field label="Correo" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="tu@correo.com" disabled={sent} />
         {sent ? (
+          <p className="rounded-2xl bg-plum-soft px-4 py-3 text-sm text-ink2">
+            Revisa tu correo y <strong>toca el enlace</strong> para entrar. Si el correo trae un código, también puedes escribirlo aquí.
+          </p>
+        ) : null}
+        {sent ? (
           <Field
-            label="Código de 6 dígitos"
+            label="Código (si te llegó uno)"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
-            pattern="\d{6}"
+            maxLength={8}
+            pattern="\d{6,8}"
             required
             autoFocus
             value={code}
@@ -61,13 +67,13 @@ export default function Login() {
         ) : null}
         {error ? <p role="alert" className="text-sm font-semibold text-red-text">{error}</p> : null}
         {sent ? (
-          <Button type="submit" loading={loading} disabled={code.length < 6}>Entrar</Button>
+          <Button type="submit" loading={loading} disabled={code.length < 6}>Entrar con código</Button>
         ) : (
           <Button type="submit" kind="dark" loading={loading} disabled={!clean.includes('@')}>Enviar código</Button>
         )}
         {sent ? (
           <button type="button" onClick={() => setSent(false)} className="text-center text-xs font-semibold text-muted">
-            Te lo enviamos a {clean}. ¿Correo equivocado? Cambiarlo
+            Lo enviamos a {clean}. ¿No llegó o es otro correo? Volver a intentar
           </button>
         ) : null}
       </form>
