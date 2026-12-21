@@ -2,15 +2,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 
 import type { Couple, Profile } from '@/lib/database.types';
-import { registerForPush } from '@/lib/notifications';
+import { refreshPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
-import { useSettings } from '@/stores/settings';
 
 import { useCouple, useMe, useSession } from './data';
 
 type AppCtx = {
   ready: boolean;
   userId: string | null;
+  email: string | null;
   me: Profile | null;
   couple: Couple | null;
   partner: Profile | null;
@@ -26,11 +26,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { session, loading, userId } = useSession();
   const me = useMe(userId);
   const coupleQ = useCouple(userId);
-  const notifications = useSettings((s) => s.notificationsEnabled);
-
   const couple = coupleQ.data?.couple ?? null;
 
-  // Realtime: cuando la pareja crea o acepta una cita, o se completa la vinculación
+  // Realtime: la pantalla se actualiza cuando la pareja crea/acepta citas, sube recuerdos o se vincula
   useEffect(() => {
     if (!userId) return;
     const ch = supabase
@@ -45,23 +43,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId, qc]);
 
   useEffect(() => {
-    if (userId && notifications) registerForPush(userId).catch(() => {});
-  }, [userId, notifications]);
+    if (userId) refreshPush(userId).catch(() => {});
+  }, [userId]);
 
   const signedIn = !!session;
   const ready = !loading && (!signedIn || (me.isFetched && coupleQ.isFetched));
 
-  const value: AppCtx = {
-    ready,
-    userId,
-    me: me.data ?? null,
-    couple,
-    partner: coupleQ.data?.partner ?? null,
-    signedIn,
-    onboarded: !!me.data?.full_name,
-    paired: !!couple?.user_b,
-  };
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider
+      value={{
+        ready,
+        userId,
+        email: session?.user.email ?? null,
+        me: me.data ?? null,
+        couple,
+        partner: coupleQ.data?.partner ?? null,
+        signedIn,
+        onboarded: !!me.data?.full_name,
+        paired: !!couple?.user_b,
+      }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useApp() {

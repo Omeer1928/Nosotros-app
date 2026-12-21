@@ -1,10 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useEffect, useState } from 'react';
 
 import type { CoupleDate, DateStatus, Memory, MemoryComment, Profile } from '@/lib/database.types';
-import { scheduleDateReminder } from '@/lib/notifications';
 import { AVATARS_BUCKET, MEMORIES_BUCKET, supabase } from '@/lib/supabase';
 
 // ─── Sesión ──────────────────────────────────────────────
@@ -22,7 +20,7 @@ export function useSession() {
   return { session, loading, userId: session?.user.id ?? null };
 }
 
-/** Lanza el error de Supabase o devuelve los datos (nunca null en éxito). */
+/** Lanza el error de Supabase o devuelve los datos. */
 const must = <T,>(res: { data: T; error: unknown }): NonNullable<T> => {
   if (res.error) throw res.error;
   return res.data as NonNullable<T>;
@@ -47,9 +45,7 @@ export function useCouple(userId: string | null) {
       const couple = res.data;
       if (!couple) return { couple: null, partner: null as Profile | null };
       const partnerId = couple.user_a === userId ? couple.user_b : couple.user_a;
-      const partner = partnerId
-        ? must(await supabase.from('profiles').select('*').eq('id', partnerId).single())
-        : null;
+      const partner = partnerId ? must(await supabase.from('profiles').select('*').eq('id', partnerId).single()) : null;
       return { couple, partner };
     },
   });
@@ -58,17 +54,16 @@ export function useCouple(userId: string | null) {
 export function useUpdateProfile(userId: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { full_name: string; nickname?: string | null; birthday?: string | null; avatarUri?: string | null }) => {
+    mutationFn: async (p: { full_name: string; nickname?: string | null; birthday?: string | null; avatar?: File | null }) => {
       let avatar_path: string | undefined;
-      if (p.avatarUri) {
-        const body = await compress(p.avatarUri, 512);
+      if (p.avatar) {
         avatar_path = `${userId}/avatar-${Date.now()}.jpg`;
-        must(await supabase.storage.from(AVATARS_BUCKET).upload(avatar_path, body, { contentType: 'image/jpeg', upsert: true }));
+        must(await supabase.storage.from(AVATARS_BUCKET).upload(avatar_path, await compress(p.avatar, 512), { contentType: 'image/jpeg', upsert: true }));
       }
       must(
         await supabase
           .from('profiles')
-          .update({ full_name: p.full_name, nickname: p.nickname ?? null, birthday: p.birthday ?? null, ...(avatar_path ? { avatar_path } : {}) })
+          .update({ full_name: p.full_name, nickname: p.nickname ?? null, birthday: p.birthday || null, ...(avatar_path ? { avatar_path } : {}) })
           .eq('id', userId!),
       );
     },
@@ -87,7 +82,7 @@ export function useUpdateCouple() {
 
 // ─── Vinculación ─────────────────────────────────────────
 export const createPairCode = async () => must(await supabase.rpc('create_pair_code'));
-export const redeemPairCode = async (code: string) => must(await supabase.rpc('redeem_pair_code', { p_code: code }));
+export const redeemPairCode = async (code: string) => must(await supabase.rpc('redeem_pair_code', { p_code: code.trim().toUpperCase() }));
 export const unlinkCouple = async () => {
   const { error } = await supabase.rpc('unlink_couple');
   if (error) throw error;
@@ -105,17 +100,18 @@ export function useDates(coupleId: string | null | undefined) {
           .select('*')
           .eq('couple_id', coupleId!)
           .neq('status', 'cancelled')
-          .gte('starts_at', new Date(Date.now() - 31 * 86400_000).toISOString())
+          .gte('starts_at', new Date(Date.now() - 62 * 86400_000).toISOString())
           .order('starts_at'),
       ),
   });
 }
 
+type NewDate = Pick<CoupleDate, 'couple_id' | 'created_by' | 'title' | 'category' | 'starts_at' | 'place_name' | 'remind_minutes' | 'repeats_weekly' | 'notes'>;
+
 export function useCreateDate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (d: Pick<CoupleDate, 'couple_id' | 'created_by' | 'title' | 'category' | 'starts_at' | 'place_name' | 'remind_minutes' | 'repeats_weekly' | 'notes'>) =>
-      must(await supabase.from('dates').insert({ ...d, status: 'proposed' }).select().single()),
+    mutationFn: async (d: NewDate) => must(await supabase.from('dates').insert({ ...d, status: 'proposed' }).select().single()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['dates'] }),
   });
 }
@@ -133,13 +129,14 @@ export function useSetDateStatus() {
       return { prev };
     },
     onError: (_e, _v, ctx) => ctx?.prev.forEach(([key, list]) => qc.setQueryData(key, list)),
-    onSuccess: (date) => scheduleDateReminder(date),
     onSettled: () => qc.invalidateQueries({ queryKey: ['dates'] }),
   });
 }
 
 // ─── Álbum ───────────────────────────────────────────────
 export type MemoryWithMedia = Memory & { memory_media: { path: string; position: number }[] };
+
+export const coverOf = (m: MemoryWithMedia) => [...m.memory_media].sort((a, b) => a.position - b.position)[0]?.path;
 
 export function useMemories(coupleId: string | null | undefined) {
   return useQuery({
@@ -161,12 +158,8 @@ export function useMemory(id: string) {
   return useQuery({
     queryKey: ['memory', id],
     queryFn: async () => {
-      const memory = must(
-        await supabase.from('memories').select('*, memory_media(path, position)').eq('id', id).single().returns<MemoryWithMedia>(),
-      );
-      const comments = must(
-        await supabase.from('memory_comments').select('*').eq('memory_id', id).order('created_at').returns<MemoryComment[]>(),
-      );
+      const memory = must(await supabase.from('memories').select('*, memory_media(path, position)').eq('id', id).single().returns<MemoryWithMedia>());
+      const comments = must(await supabase.from('memory_comments').select('*').eq('memory_id', id).order('created_at').returns<MemoryComment[]>());
       return { memory, comments };
     },
   });
@@ -175,14 +168,25 @@ export function useMemory(id: string) {
 export function useCreateMemory() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (m: { couple_id: string; created_by: string; title: string; description?: string; memory_date: string; place_name?: string; tags: string[]; date_id?: string | null; photos: string[] }) => {
-      const { photos, ...row } = m;
+    mutationFn: async (m: {
+      couple_id: string;
+      created_by: string;
+      title: string;
+      description?: string;
+      memory_date: string;
+      place_name?: string;
+      tags: string[];
+      photos: File[];
+      onProgress?: (done: number, total: number) => void;
+    }) => {
+      const { photos, onProgress, ...row } = m;
       const memory = must(await supabase.from('memories').insert(row).select().single());
       const paths: string[] = [];
-      for (const [i, uri] of photos.entries()) {
+      for (const [i, file] of photos.entries()) {
         const path = `${m.couple_id}/${memory.id}/${i}-${Date.now()}.jpg`;
-        must(await supabase.storage.from(MEMORIES_BUCKET).upload(path, await compress(uri, 1600), { contentType: 'image/jpeg' }));
+        must(await supabase.storage.from(MEMORIES_BUCKET).upload(path, await compress(file, 1600), { contentType: 'image/jpeg' }));
         paths.push(path);
+        onProgress?.(i + 1, photos.length);
       }
       if (paths.length) {
         must(await supabase.from('memory_media').insert(paths.map((path, position) => ({ memory_id: memory.id, couple_id: m.couple_id, path, position }))));
@@ -196,8 +200,7 @@ export function useCreateMemory() {
 export function useToggleFavorite() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, value }: { id: string; value: boolean }) =>
-      must(await supabase.from('memories').update({ is_favorite: value }).eq('id', id)),
+    mutationFn: async ({ id, value }: { id: string; value: boolean }) => must(await supabase.from('memories').update({ is_favorite: value }).eq('id', id)),
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ['memories'] });
       qc.invalidateQueries({ queryKey: ['memory', v.id] });
@@ -208,31 +211,32 @@ export function useToggleFavorite() {
 export function useAddComment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (c: { memory_id: string; couple_id: string; author_id: string; body: string }) =>
-      must(await supabase.from('memory_comments').insert(c)),
+    mutationFn: async (c: { memory_id: string; couple_id: string; author_id: string; body: string }) => must(await supabase.from('memory_comments').insert(c)),
     onSuccess: (_d, v) => qc.invalidateQueries({ queryKey: ['memory', v.memory_id] }),
   });
 }
 
 /** URLs firmadas (expiran en 1 h): las fotos nunca son públicas. */
-export function useSignedUrls(bucket: string, paths: string[]) {
+export function useSignedUrls(bucket: string, paths: (string | null | undefined)[]) {
+  const list = paths.filter(Boolean) as string[];
   return useQuery({
-    queryKey: ['signed', bucket, paths],
-    enabled: paths.length > 0,
+    queryKey: ['signed', bucket, list],
+    enabled: list.length > 0,
     staleTime: 50 * 60_000,
     queryFn: async () => {
-      const data = must(await supabase.storage.from(bucket).createSignedUrls(paths, 3600));
-      return Object.fromEntries(data.map((d) => [d.path ?? '', d.signedUrl]));
+      const data = must(await supabase.storage.from(bucket).createSignedUrls(list, 3600));
+      return Object.fromEntries(data.map((d) => [d.path ?? '', d.signedUrl])) as Record<string, string>;
     },
   });
 }
 
 // ─── Utilidades ──────────────────────────────────────────
-/** Redimensiona y comprime en el dispositivo antes de subir (menos datos y almacenamiento). */
-async function compress(uri: string, maxWidth: number): Promise<ArrayBuffer> {
-  const ctx = ImageManipulator.manipulate(uri);
-  ctx.resize({ width: maxWidth });
-  const img = await ctx.renderAsync();
-  const out = await img.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
-  return await (await fetch(out.uri)).arrayBuffer();
+/** Redimensiona y comprime en el navegador antes de subir (menos datos y almacenamiento). */
+async function compress(file: File, maxWidth: number): Promise<Blob> {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, maxWidth / bmp.width);
+  const canvas = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
 }

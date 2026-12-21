@@ -1,96 +1,92 @@
-# Nosotros — app de citas para parejas
+# Nosotros — app web para parejas (PWA)
 
-App móvil (Android e iOS) para agendar citas con la pareja, recibir recordatorios y guardar recuerdos en un álbum compartido.
+Agenden citas, reciban avisos y guarden sus recuerdos en un álbum compartido. Es una web que se **instala como app** en Android, iPhone y PC (sin tiendas ni emuladores).
 
 ## Stack
 
 | Capa | Tecnología |
 | --- | --- |
-| App | Expo SDK 58 · React Native 0.88 · React 19 · TypeScript · Expo Router (rutas por archivos, `Stack.Protected`) |
-| Datos | Supabase (Postgres + Auth + Storage + Realtime + Edge Functions) |
-| Estado | TanStack Query 5 (servidor, caché, actualizaciones optimistas) · Zustand 5 (preferencias persistidas) |
-| Seguridad | Row Level Security por pareja · PIN con hash SHA-256 + sal en el llavero (expo-secure-store) · huella / Face ID (expo-local-authentication) · fotos en buckets privados con URLs firmadas |
-| Notificaciones | Recordatorios locales (expo-notifications) + push a la pareja (Edge Function + Expo Push) |
+| Web | React 19 · Vite 8 · TypeScript · React Router 8 · Tailwind CSS 4 |
+| App instalable | vite-plugin-pwa (Workbox): manifiesto, modo offline, Web Push |
+| Datos | Supabase: Postgres + Auth + Storage + Realtime + Edge Functions + pg_cron |
+| Estado | TanStack Query 5 (datos del servidor) · Zustand 5 (preferencias) |
+| Seguridad | Row Level Security por pareja · fotos privadas con URLs firmadas · PIN + huella/Face ID (passkey) en el dispositivo |
 
 ## Estructura
 
 ```
 src/
-  app/                    Rutas (Expo Router)
-    _layout.tsx           Proveedores, tema, guardas de acceso y bloqueo con PIN
-    login.tsx             Acceso con código de 6 dígitos al correo
-    onboarding/perfil     Paso 1: datos personales
-    onboarding/vincular   Paso 2: QR propio / escanear QR de la pareja
-    seguridad/pin         Paso 3: fecha de la relación + PIN
-    (tabs)/               Inicio · Agenda · Álbum · Perfil (barra flotante)
-    cita/nueva            Proponer cita (modal)
-    recuerdo/nuevo        Crear recuerdo con fotos (modal)
-    recuerdo/[id]         Detalle, favoritos y comentarios
-    mis-datos             Editar perfil
-  components/             UI (tarjetas, botones, íconos, teclado de PIN)
-  hooks/                  Datos (queries y mutaciones) y contexto de la app
-  lib/                    Supabase, tema claro/oscuro, PIN, notificaciones, fechas
-  stores/                 Preferencias (tema, PIN, notificaciones)
+  main.tsx            Rutas y reglas de acceso (login → registro → vincular → app)
+  sw.ts               Service worker: offline + notificaciones push
+  routes/             Pantallas (inicio, agenda, nueva cita, álbum, recuerdo, perfil, vincular, PIN…)
+  components/         UI, barra de navegación, PIN, tarjetas de cita, aviso de instalación
+  hooks/              Datos (TanStack Query) y contexto de la app
+  lib/                Supabase, tema, PIN/passkey, push, fechas
+  stores/             Preferencias (tema, PIN)
 supabase/
-  migrations/             Esquema, RLS, funciones de vinculación y storage
-  functions/notify-partner  Push a la pareja al proponer/aceptar citas o subir recuerdos
+  migrations/         Esquema + RLS + vinculación (init) y avisos automáticos (notifications)
+  functions/push/     Envía Web Push (propuestas, aceptaciones, recuerdos y recordatorios)
 ```
 
-## Puesta en marcha
+## Desarrollo local
 
-1. **Instala dependencias**
-   ```bash
-   npm install
-   ```
-
-2. **Crea el proyecto en Supabase** (https://supabase.com) y aplica la migración:
-   ```bash
-   npx supabase link --project-ref <tu-ref>
-   npx supabase db push
-   ```
-   (o pega `supabase/migrations/20261214000000_init.sql` en el SQL Editor).
-
-3. **Configura el correo con código**: en *Authentication → Email Templates → Magic Link* usa `{{ .Token }}` en el cuerpo para que llegue el código de 6 dígitos.
-
-4. **Variables de entorno**: copia `.env.example` a `.env.local` y pon la URL y la *publishable key* del proyecto (*Project Settings → API Keys*).
-
-5. **Notificaciones push** (opcional al inicio):
-   ```bash
-   npx eas-cli@latest init                      # agrega el projectId que necesita el push token
-   npx supabase functions deploy notify-partner --no-verify-jwt
-   npx supabase secrets set WEBHOOK_SECRET=<un-secreto-largo>
-   ```
-   Luego crea un *Database Webhook* (Dashboard → Database → Webhooks) para `INSERT, UPDATE` en `dates` e `INSERT` en `memories`, apuntando a la función, con la cabecera `x-webhook-secret: <el mismo secreto>`.
-
-6. **Ejecuta la app**. Usa cámara, biometría y push, así que necesita un *development build* (no Expo Go):
-   ```bash
-   npx expo run:android      # o run:ios en una Mac
-   # sin Android Studio / Xcode:
-   npx eas-cli@latest build --profile development --platform android
-   npx expo start
-   ```
-
-## Comandos útiles
+Requisitos: **Node.js 24 LTS** y **Git**. Editor recomendado: **VS Code**.
 
 ```bash
-npm run typecheck   # TypeScript
-npm run lint        # ESLint (config de Expo)
-npx supabase gen types typescript --project-id <id> > src/lib/database.types.ts
+git clone https://github.com/Omeer1928/Nosotros-app.git
+cd Nosotros-app
+npm install
+cp .env.example .env.local     # completa las variables (ver abajo)
+npm run dev                    # http://localhost:5173
 ```
 
-## Cómo funciona la vinculación
+- **Probar en tu celular:** con la PC y el celular en la misma red Wi‑Fi, abre la dirección "Network" que muestra `npm run dev`. La cámara y las notificaciones exigen HTTPS, así que esas dos funciones se prueban en la versión publicada en Vercel.
+- **Verificar antes de subir:** `npm run build` (tipos + build) y `npm run lint`.
 
-1. Ana entra, llena sus datos y ve su QR (`create_pair_code()` crea la pareja y un código `AMOR-1234` que vence en 10 min).
-2. Luis escanea el QR o escribe el código (`redeem_pair_code()` lo une como segundo miembro y borra el código).
-3. Por Realtime, la app de Ana detecta la vinculación y pasa al inicio.
+## Supabase (base de datos)
 
-Todas las tablas usan la misma regla RLS: solo los dos miembros de la pareja leen o escriben sus filas (`is_member(couple_id)`). Las fotos se guardan en `memories/<couple_id>/...` y solo se sirven con URLs firmadas de 1 hora.
+1. Crea un proyecto en https://supabase.com.
+2. **SQL Editor** → pega y ejecuta `supabase/migrations/20261221000000_init.sql`.
+3. **Authentication → Email Templates → Magic Link**: agrega `{{ .Token }}` al mensaje para que llegue el código de 6 dígitos.
+4. **Authentication → URL Configuration**: pon la URL de Vercel (y `http://localhost:5173`) como Site URL / Redirect URLs.
+5. **Project Settings → API Keys**: copia la URL y la *publishable key* a `.env.local`.
 
-## Pendiente / siguientes pasos
+### Notificaciones push (opcional, cuando ya esté publicada)
 
-- Selector nativo de fecha y hora (hoy la fecha se ajusta con flechas).
-- Mapa del álbum y lugar con coordenadas (columnas `place_lat` / `place_lng` ya existen).
-- Banco de ideas (tabla `ideas` lista) y botón "sorpréndenos".
-- Repetición semanal real de citas (hoy se guarda la marca `repeats_weekly`).
-- Exportar recuerdos y "Hace un año" como notificación.
-- Pruebas automatizadas (Jest + React Native Testing Library) y CI con EAS.
+```bash
+npx web-push generate-vapid-keys           # genera la llave pública y la privada
+```
+
+1. Pon la llave **pública** en `VITE_VAPID_PUBLIC_KEY` (`.env.local` y Vercel).
+2. Despliega la función y sus secretos:
+   ```bash
+   npx supabase functions deploy push --no-verify-jwt
+   npx supabase secrets set PUSH_SECRET=<secreto-largo> VAPID_PUBLIC_KEY=<pública> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:tu@correo.com
+   ```
+3. En el SQL Editor guarda los secretos en Vault y ejecuta la segunda migración:
+   ```sql
+   select vault.create_secret('https://<tu-ref>.supabase.co', 'project_url');
+   select vault.create_secret('<el mismo PUSH_SECRET>', 'push_secret');
+   ```
+   Luego ejecuta `supabase/migrations/20261221000100_notifications.sql`.
+
+Con eso: la pareja recibe aviso al proponer/aceptar citas y al subir recuerdos, y ambos reciben el **recordatorio** antes de cada cita (pg_cron revisa cada 5 minutos).
+
+## Publicar (Vercel)
+
+1. En https://vercel.com → *Add New Project* → importa `Omeer1928/Nosotros-app` (Vite se detecta solo).
+2. Agrega las variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `VITE_VAPID_PUBLIC_KEY`.
+3. Cada `git push` a `main` publica una versión nueva; la app instalada se actualiza sola.
+
+## Instalar en el celular
+
+- **Android (Chrome):** abre la URL → aparece "Instalar app" (o menú ⋮ → *Instalar app*).
+- **iPhone (Safari):** Compartir → **"Agregar a pantalla de inicio"**. Es necesario para recibir notificaciones (iOS 16.4 o superior).
+- **PC (Chrome/Edge):** ícono de instalar en la barra de direcciones.
+
+## Pendiente
+
+- Repetición semanal real de citas (hoy se guarda la marca).
+- Banco de ideas (tabla `ideas` lista) y mapa de recuerdos.
+- Exportar recuerdos.
+- Pruebas automatizadas (Vitest + Playwright) y CI.

@@ -1,70 +1,66 @@
-import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { useNavigate } from 'react-router';
 
-import type { CoupleDate, Profile } from '@/lib/database.types';
-import { fmt } from '@/lib/dates';
-import { font, radius, useTheme } from '@/lib/theme';
 import { useSetDateStatus } from '@/hooks/data';
+import type { CoupleDate, Profile } from '@/lib/database.types';
+import { firstName, fmt } from '@/lib/dates';
 
 import { IconCalendar, IconCheck } from './icons';
 import { Avatar } from './ui';
+import { cx } from '@/lib/cx';
 
-/** Tarjeta de propuesta pendiente: aceptar o proponer otra fecha. */
+/** Propuesta pendiente: aceptar, o rechazar y proponer otra fecha. */
 export function ProposalCard({ date, from }: { date: CoupleDate; from: Profile | null }) {
-  const { c } = useTheme();
   const setStatus = useSetDateStatus();
-  const name = from?.nickname || from?.full_name?.split(' ')[0] || 'Tu pareja';
+  const navigate = useNavigate();
+  const name = from?.nickname || firstName(from?.full_name) || 'Tu pareja';
   return (
-    <View style={{ backgroundColor: c.plumSoft, borderRadius: radius.lg, padding: 12, paddingLeft: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Avatar name={from?.full_name} size={40} tone="plum" />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 12, fontFamily: font.bold, color: c.plumFg }}>{name} te propone una cita</Text>
-        <Text numberOfLines={1} style={{ fontSize: 14, fontFamily: font.bold, color: c.text, marginTop: 2 }}>{date.title}</Text>
-        <Text style={{ fontSize: 12, fontFamily: font.medium, color: c.muted }}>{fmt(date.starts_at, "EEE d MMM · h:mm a")}</Text>
-      </View>
-      <Pressable
-        accessibilityLabel="Rechazar o proponer otra fecha"
-        onPress={() => setStatus.mutate({ id: date.id, status: 'cancelled' }, { onSuccess: () => router.push('/cita/nueva') })}
-        style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-        <IconCalendar size={18} color={c.plumFg} />
-      </Pressable>
-      <Pressable
-        accessibilityLabel="Aceptar cita"
-        onPress={() => setStatus.mutate({ id: date.id, status: 'accepted' })}
-        style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.plum, alignItems: 'center', justifyContent: 'center' }}>
-        <IconCheck color="#FFFFFF" />
-      </Pressable>
-    </View>
+    <div className="flex items-center gap-3 rounded-[22px] bg-plum-soft py-3 pr-3 pl-3.5">
+      <Avatar name={from?.full_name} tone="plum" />
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-bold text-plum-fg">{name} te propone una cita</p>
+        <p className="mt-0.5 truncate text-sm font-bold">{date.title}</p>
+        <p className="text-xs font-medium text-muted first-letter:uppercase">{fmt(date.starts_at, "EEE d MMM · h:mm a")}</p>
+      </div>
+      <button
+        type="button"
+        aria-label="Proponer otra fecha"
+        onClick={() => setStatus.mutate({ id: date.id, status: 'cancelled' }, { onSuccess: () => navigate(`/cita/nueva?titulo=${encodeURIComponent(date.title)}`) })}
+        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-plum-fg">
+        <IconCalendar size={18} />
+      </button>
+      <button
+        type="button"
+        aria-label="Aceptar cita"
+        onClick={() => setStatus.mutate({ id: date.id, status: 'accepted' })}
+        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-plum text-white">
+        <IconCheck />
+      </button>
+    </div>
   );
 }
 
-/** Fila de cita en listas (agenda). */
+/** Fila de cita en la agenda. */
 export function DateRow({ date }: { date: CoupleDate }) {
-  const { c } = useTheme();
   const proposed = date.status === 'proposed';
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 44, alignItems: 'center' }}>
-        <Text style={{ fontSize: 11, fontFamily: font.semibold, color: c.muted }}>{fmt(date.starts_at, 'EEE').toUpperCase()}</Text>
-        <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: c.text }}>{fmt(date.starts_at, 'd')}</Text>
-      </View>
-      <View style={{ flex: 1, backgroundColor: c.surface, borderRadius: radius.md, padding: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 15, fontFamily: font.bold, color: c.text }}>{date.title}</Text>
-          <Text style={{ fontSize: 12, fontFamily: font.medium, color: c.muted, marginTop: 2 }}>
+    <div className="flex items-center gap-3">
+      <div className="w-11 text-center">
+        <p className="text-[11px] font-semibold text-muted uppercase">{fmt(date.starts_at, 'EEE')}</p>
+        <p className="text-lg font-extrabold">{fmt(date.starts_at, 'd')}</p>
+      </div>
+      <div className="flex flex-1 items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 shadow-card dark:shadow-none">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-bold">{date.title}</p>
+          <p className="mt-0.5 truncate text-xs font-medium text-muted">
             {fmt(date.starts_at, 'h:mm a')}
             {date.place_name ? ` · ${date.place_name}` : ''}
             {date.repeats_weekly ? ' · cada semana' : ''}
-          </Text>
-        </View>
-        <Text
-          style={{
-            fontSize: 11, fontFamily: font.bold, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3,
-            color: proposed ? c.plumFg : c.greenText, backgroundColor: proposed ? c.plumSoft : c.greenSoft,
-          }}>
+          </p>
+        </div>
+        <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', proposed ? 'bg-plum-soft text-plum-fg' : 'bg-green-soft text-green-text')}>
           {proposed ? 'Propuesta' : 'Aceptada'}
-        </Text>
-      </View>
-    </View>
+        </span>
+      </div>
+    </div>
   );
 }

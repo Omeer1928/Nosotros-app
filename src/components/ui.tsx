@@ -1,233 +1,171 @@
-import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-  type PressableProps,
-  type StyleProp,
-  type TextInputProps,
-  type TextProps,
-  type ViewStyle,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { useNavigate } from 'react-router';
 
-import { font, radius, useTheme } from '@/lib/theme';
+import { cx } from '@/lib/cx';
 
-export function Screen({
-  children,
-  scroll = true,
-  padBottom = 24,
-  edges = ['top'],
-}: {
-  children: ReactNode;
-  scroll?: boolean;
-  padBottom?: number;
-  edges?: ('top' | 'bottom')[];
-}) {
-  const { c } = useTheme();
-  const content = (
-    <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: padBottom, gap: 16 }}>{children}</View>
-  );
+import { IconBack, IconClose } from './icons';
+
+
+/** Columna principal: ancho de celular en el teléfono, centrada y más ancha en PC. */
+export function Page({ children, tabs = false, className }: { children: ReactNode; tabs?: boolean; className?: string }) {
   return (
-    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.bg }}>
-      {scroll ? <ScrollView keyboardShouldPersistTaps="handled">{content}</ScrollView> : content}
-    </SafeAreaView>
-  );
-}
-
-type Variant = 'title' | 'h2' | 'body' | 'label' | 'caption';
-const sizes: Record<Variant, { size: number; family: string; spacing?: number }> = {
-  title: { size: 26, family: font.extrabold, spacing: -0.5 },
-  h2: { size: 18, family: font.bold },
-  body: { size: 15, family: font.regular },
-  label: { size: 13, family: font.semibold },
-  caption: { size: 12, family: font.medium },
-};
-
-export function T({
-  v = 'body',
-  color,
-  style,
-  ...rest
-}: TextProps & { v?: Variant; color?: string }) {
-  const { c } = useTheme();
-  const s = sizes[v];
-  return (
-    <Text
-      {...rest}
-      style={[
-        { fontSize: s.size, fontFamily: s.family, letterSpacing: s.spacing, color: color ?? (v === 'label' || v === 'caption' ? c.muted : c.text) },
-        style,
-      ]}
-    />
-  );
-}
-
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { c, dark } = useTheme();
-  return (
-    <View
-      style={[
-        {
-          backgroundColor: c.surface,
-          borderRadius: radius.lg,
-          padding: 16,
-          shadowColor: '#1F1A1C',
-          shadowOpacity: dark ? 0 : 0.06,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: dark ? 0 : 2,
-        },
-        style,
-      ]}>
+    <main className={cx('pt-safe mx-auto flex w-full max-w-xl flex-col gap-4 px-5 md:max-w-2xl md:px-8', tabs ? 'pb-32' : 'pb-safe', className)}>
       {children}
-    </View>
+    </main>
   );
 }
 
-export function Button({
-  title,
-  kind = 'primary',
-  loading,
-  style,
-  ...rest
-}: PressableProps & { title: string; kind?: 'primary' | 'dark' | 'soft' | 'plum'; loading?: boolean; style?: StyleProp<ViewStyle> }) {
-  const { c } = useTheme();
-  const bg = { primary: c.accent, dark: c.inverse, soft: c.soft, plum: c.plum }[kind];
-  const fg = kind === 'soft' ? c.text : '#FFFFFF';
+export function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      {...rest}
-      style={({ pressed }) => [
-        { height: 54, borderRadius: radius.md, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', opacity: pressed || rest.disabled ? 0.7 : 1 },
-        style,
-      ]}>
-      {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontFamily: font.bold, fontSize: 16 }}>{title}</Text>}
-    </Pressable>
+    <div>
+      {sub ? <p className="text-[13px] font-semibold text-muted first-letter:uppercase">{sub}</p> : null}
+      <h1 className="text-[26px] leading-tight font-extrabold tracking-tight md:text-3xl">{children}</h1>
+    </div>
   );
 }
 
-export function Field({ label, ...rest }: TextInputProps & { label: string }) {
-  const { c } = useTheme();
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx('rounded-[22px] bg-surface p-4 shadow-card dark:shadow-none', className)}>{children}</div>;
+}
+
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'dark' | 'soft' | 'plum'; loading?: boolean };
+
+export function Button({ kind = 'primary', loading, className, children, disabled, ...rest }: BtnProps) {
+  const styles = {
+    primary: 'bg-accent text-white',
+    dark: 'bg-inverse text-white',
+    soft: 'bg-soft text-ink',
+    plum: 'bg-plum text-white',
+  }[kind];
   return (
-    <View style={{ gap: 6 }}>
-      <T v="label">{label}</T>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={c.muted}
-        {...rest}
-        style={[
-          {
-            minHeight: 50,
-            borderRadius: radius.md - 2,
-            paddingHorizontal: 16,
-            paddingVertical: rest.multiline ? 12 : 0,
-            backgroundColor: c.surface,
-            borderWidth: StyleSheet.hairlineWidth * 2,
-            borderColor: c.line,
-            color: c.text,
-            fontFamily: font.regular,
-            fontSize: 15,
-            textAlignVertical: rest.multiline ? 'top' : 'center',
-          },
-          rest.style,
-        ]}
-      />
-    </View>
+    <button
+      type="button"
+      disabled={disabled || loading}
+      className={cx('flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-base font-bold transition active:scale-[0.98] disabled:opacity-60', styles, className)}
+      {...rest}>
+      {loading ? <span className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-label="Cargando" /> : children}
+    </button>
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
-  const { c } = useTheme();
+const fieldClass =
+  'w-full rounded-[14px] border border-line bg-surface px-4 text-[15px] text-ink placeholder:text-muted outline-none focus:border-accent-fg';
+
+export function Field({ label, hint, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const id = useId();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={{
-        height: 38,
-        paddingHorizontal: 16,
-        borderRadius: radius.sm,
-        justifyContent: 'center',
-        backgroundColor: selected ? c.inverse : c.surface,
-        borderWidth: selected ? 0 : 1,
-        borderColor: c.line,
-      }}>
-      <Text style={{ color: selected ? '#FFFFFF' : c.text, fontFamily: selected ? font.bold : font.semibold, fontSize: 13 }}>{label}</Text>
-    </Pressable>
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[13px] font-semibold text-muted">
+        {label} {hint ? <span className="font-normal">({hint})</span> : null}
+      </label>
+      <input id={id} className={cx(fieldClass, 'h-[50px]')} {...rest} />
+    </div>
   );
 }
 
-export function Avatar({ name, uri, size = 40, tone = 'accent' }: { name?: string | null; uri?: string | null; size?: number; tone?: 'accent' | 'plum' }) {
-  const { c } = useTheme();
-  const bg = tone === 'accent' ? c.accent : c.plum;
+export function TextArea({ label, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+  const id = useId();
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 3, borderColor: c.surface }}>
-      {uri ? (
-        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
-      ) : (
-        <Text style={{ color: '#FFFFFF', fontFamily: font.bold, fontSize: size * 0.38 }}>{(name ?? '?').trim().charAt(0).toUpperCase()}</Text>
-      )}
-    </View>
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[13px] font-semibold text-muted">{label}</label>
+      <textarea id={id} rows={3} className={cx(fieldClass, 'resize-none py-3')} {...rest} />
+    </div>
   );
 }
 
-export function Row({ icon, label, right, onPress, danger, last }: { icon?: ReactNode; label: string; right?: ReactNode; onPress?: () => void; danger?: boolean; last?: boolean }) {
-  const { c } = useTheme();
+export function Chip({ label, selected, onClick }: { label: string; selected?: boolean; onClick?: () => void }) {
   return (
-    <Pressable
-      disabled={!onPress}
-      onPress={onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderColor: c.line }}>
-      {icon}
-      <Text style={{ flex: 1, fontFamily: font.semibold, fontSize: 15, color: danger ? c.redText : c.text }}>{label}</Text>
-      {right}
-    </Pressable>
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cx(
+        'h-[38px] shrink-0 rounded-xl px-4 text-[13px] transition',
+        selected ? 'bg-inverse font-bold text-white' : 'border border-line bg-surface font-semibold text-ink',
+      )}>
+      {label}
+    </button>
   );
 }
 
-export function Toggle({ value, onValueChange, label }: { value: boolean; onValueChange: (v: boolean) => void; label: string }) {
-  const { c } = useTheme();
+export function Avatar({ name, src, size = 40, tone = 'accent' }: { name?: string | null; src?: string | null; size?: number; tone?: 'accent' | 'plum' }) {
   return (
-    <Switch
-      accessibilityLabel={label}
-      value={value}
-      onValueChange={onValueChange}
-      trackColor={{ false: c.off, true: c.accent }}
-      thumbColor="#FFFFFF"
-    />
+    <div
+      className={cx('flex shrink-0 items-center justify-center overflow-hidden rounded-full border-[3px] border-surface font-bold text-white', tone === 'accent' ? 'bg-accent' : 'bg-plum')}
+      style={{ width: size, height: size, fontSize: size * 0.38 }}>
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : (name ?? '?').trim().charAt(0).toUpperCase()}
+    </div>
   );
 }
 
 export function IconBadge({ children, tone = 'accent' }: { children: ReactNode; tone?: 'accent' | 'plum' | 'amber' | 'red' | 'soft' }) {
-  const { c } = useTheme();
-  const bg = { accent: c.accentSoft, plum: c.plumSoft, amber: c.amberSoft, red: c.redSoft, soft: c.soft }[tone];
-  return <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
+  const bg = { accent: 'bg-accent-soft text-accent-fg', plum: 'bg-plum-soft text-plum-fg', amber: 'bg-amber-soft text-amber-text', red: 'bg-red-soft text-red-text', soft: 'bg-soft text-ink' }[tone];
+  return <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-xl', bg)}>{children}</span>;
+}
+
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cx('relative h-7 w-12 shrink-0 rounded-full transition-colors', checked ? 'bg-accent' : 'bg-off')}>
+      <span className={cx('absolute top-[3px] size-[22px] rounded-full bg-white shadow transition-[left]', checked ? 'left-[23px]' : 'left-[3px]')} />
+    </button>
+  );
+}
+
+export function Row({ icon, label, right, onClick, danger, last }: { icon?: ReactNode; label: string; right?: ReactNode; onClick?: () => void; danger?: boolean; last?: boolean }) {
+  const content = (
+    <>
+      {icon}
+      <span className={cx('flex-1 text-left text-[15px] font-semibold', danger ? 'text-red-text' : 'text-ink')}>{label}</span>
+      {right}
+    </>
+  );
+  const cls = cx('flex w-full items-center gap-3.5 py-3', !last && 'border-b border-line');
+  return onClick ? <button type="button" onClick={onClick} className={cls}>{content}</button> : <div className={cls}>{content}</div>;
 }
 
 export function Steps({ current, total = 3 }: { current: number; total?: number }) {
-  const { c } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Paso ${current} de ${total}`}>
+    <div className="flex gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={current} aria-label={`Paso ${current} de ${total}`}>
       {Array.from({ length: total }, (_, i) => (
-        <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < current ? c.accent : c.line }} />
+        <span key={i} className={cx('h-1 flex-1 rounded-full', i < current ? 'bg-accent' : 'bg-line')} />
       ))}
-    </View>
+    </div>
   );
 }
 
 export function Empty({ text }: { text: string }) {
+  return <Card className="py-7 text-center text-[13px] font-semibold text-muted">{text}</Card>;
+}
+
+/** Cabecera de pantallas secundarias: volver/cerrar + título centrado. */
+export function TopBar({ title, close }: { title: string; close?: boolean }) {
+  const navigate = useNavigate();
   return (
-    <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
-      <T v="label" style={{ textAlign: 'center' }}>{text}</T>
-    </Card>
+    <div className="flex items-center justify-between">
+      <button
+        type="button"
+        aria-label={close ? 'Cerrar' : 'Volver'}
+        onClick={() => (history.length > 1 ? navigate(-1) : navigate('/'))}
+        className="flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-card dark:shadow-none">
+        {close ? <IconClose /> : <IconBack />}
+      </button>
+      <h1 className="text-[17px] font-bold">{title}</h1>
+      <span className="size-11" />
+    </div>
   );
 }
+
+export function Spinner() {
+  return (
+    <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Cargando">
+      <span className="size-8 animate-spin rounded-full border-[3px] border-accent border-t-transparent" />
+    </div>
+  );
+}
+

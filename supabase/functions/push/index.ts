@@ -1,0 +1,104 @@
+// Edge Function "push": envía Web Push a la pareja.
+// La llaman los triggers de la base (eventos) y pg_cron (recordatorios), con la cabecera x-push-secret.
+// Secretos requeridos: PUSH_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:tu@correo.com)
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import webpush from 'npm:web-push@4';
+
+const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+webpush.setVapidDetails(
+  Deno.env.get('VAPID_SUBJECT')!,
+  Deno.env.get('VAPID_PUBLIC_KEY')!,
+  Deno.env.get('VAPID_PRIVATE_KEY')!,
+);
+
+type Row = Record<string, unknown>;
+type Message = { title: string; body: string; url: string; tag?: string };
+
+async function sendTo(userIds: (string | null)[], msg: Message) {
+  const ids = userIds.filter(Boolean) as string[];
+  if (!ids.length) return 0;
+  const { data: subs } = await supabase.from('push_subscriptions').select('*').in('user_id', ids);
+  let sent = 0;
+  for (const s of subs ?? []) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+        JSON.stringify(msg),
+        { TTL: 60 * 60 * 12, urgency: 'high' },
+      );
+      sent++;
+    } catch (e) {
+      const status = (e as { statusCode?: number }).statusCode;
+      // 404/410: la suscripción ya no existe (app desinstalada o permiso quitado)
+      if (status === 404 || status === 410) await supabase.from('push_subscriptions').delete().eq('id', s.id);
+      else console.error('push error', status, (e as Error).message);
+    }
+  }
+  return sent;
+}
+
+async function members(coupleId: string) {
+  const { data } = await supabase.from('couples').select('user_a, user_b').eq('id', coupleId).single();
+  return data as { user_a: string; user_b: string | null } | null;
+}
+
+async function handleEvent(table: string, op: string, record: Row, old: Row | null) {
+  const couple = await members(record.couple_id as string);
+  if (!couple) return 0;
+  const actor = record.created_by as string;
+  const partner = couple.user_a === actor ? couple.user_b : couple.user_a;
+  const title = String(record.title);
+
+  if (table === 'dates' && op === 'INSERT' && record.status === 'proposed') {
+    return sendTo([partner], { title: 'Nueva propuesta de cita', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
+  }
+  if (table === 'dates' && op === 'UPDATE' && old?.status !== record.status) {
+    // Quien acepta o cancela es la pareja: se avisa a quien la propuso
+    if (record.status === 'accepted') return sendTo([actor], { title: 'Cita aceptada', body: `${title} ya está en la agenda`, url: '/agenda', tag: `date-${record.id}` });
+    if (record.status === 'cancelled') return sendTo([actor], { title: 'Cita cancelada', body: title, url: '/agenda', tag: `date-${record.id}` });
+  }
+  if (table === 'memories' && op === 'INSERT') {
+    return sendTo([partner], { title: 'Nuevo recuerdo', body: title, url: `/recuerdo/${record.id}` });
+  }
+  return 0;
+}
+
+async function handleReminders() {
+  const now = new Date();
+  const { data: due } = await supabase
+    .from('dates')
+    .select('*')
+    .eq('status', 'accepted')
+    .is('reminder_sent_at', null)
+    .gt('starts_at', now.toISOString())
+    .lte('starts_at', new Date(now.getTime() + 2 * 86400_000).toISOString());
+
+  let sent = 0;
+  for (const d of due ?? []) {
+    const fireAt = new Date(d.starts_at).getTime() - d.remind_minutes * 60_000;
+    if (fireAt > now.getTime()) continue;
+    const couple = await members(d.couple_id);
+    if (!couple) continue;
+    const when = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(d.starts_at));
+    sent += await sendTo([couple.user_a, couple.user_b], {
+      title: `Recordatorio: ${d.title}`,
+      body: `${when}${d.place_name ? ` · ${d.place_name}` : ''}`,
+      url: '/agenda',
+      tag: `reminder-${d.id}`,
+    });
+    await supabase.from('dates').update({ reminder_sent_at: now.toISOString() }).eq('id', d.id);
+  }
+  return sent;
+}
+
+Deno.serve(async (req) => {
+  if (req.headers.get('x-push-secret') !== Deno.env.get('PUSH_SECRET')) {
+    return new Response('unauthorized', { status: 401 });
+  }
+  const body = await req.json();
+  const sent = body.type === 'reminders'
+    ? await handleReminders()
+    : await handleEvent(body.table, body.op, body.record, body.old_record);
+  return Response.json({ sent });
+});

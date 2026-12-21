@@ -1,1 +1,3 @@
-{ "recommendations": ["expo.vscode-expo-tools"] }
+{
+  "recommendations": ["bradlc.vscode-tailwindcss", "oxc.oxc-vscode", "esbenp.prettier-vscode"]
+}

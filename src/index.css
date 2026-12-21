@@ -1,0 +1,126 @@
+@import '@fontsource-variable/plus-jakarta-sans';
+@import 'tailwindcss';
+
+/* Modo oscuro por clase en <html> (lo controla lib/theme.ts) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens del diseño "Nosotros": Tailwind los expone como bg-bg, text-muted, etc. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-inverse: var(--inverse);
+  --color-ink: var(--text);
+  --color-ink2: var(--text2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-accent: #c8364f;
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-plum: #5b4b8a;
+  --color-plum-fg: var(--plum-fg);
+  --color-plum-soft: var(--plum-soft);
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-text: var(--amber-text);
+  --color-green-soft: var(--green-soft);
+  --color-green-text: var(--green-text);
+  --color-red-soft: var(--red-soft);
+  --color-red-text: var(--red-text);
+  --color-off: var(--off);
+
+  --shadow-card: 0 1px 2px rgb(31 26 28 / 0.04), 0 8px 24px rgb(31 26 28 / 0.06);
+  --shadow-float: 0 10px 30px rgb(31 26 28 / 0.14);
+}
+
+:root {
+  --bg: #faf8f8;
+  --surface: #ffffff;
+  --inverse: #1f1a1c;
+  --text: #1f1a1c;
+  --text2: #3a3135;
+  --muted: #75696d;
+  --line: #efe9ea;
+  --soft: #f1eced;
+  --accent-fg: #c8364f;
+  --accent-soft: #fdeef0;
+  --accent-text: #a42a41;
+  --plum-fg: #5b4b8a;
+  --plum-soft: #f1eef8;
+  --amber-soft: #fff4e2;
+  --amber-text: #8a5300;
+  --green-soft: #e6f4ec;
+  --green-text: #1d6b45;
+  --red-soft: #fcebea;
+  --red-text: #b3261e;
+  --off: #d9cfd2;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #141113;
+  --surface: #211c1f;
+  --inverse: #3a3236;
+  --text: #f4eef0;
+  --text2: #d9cfd2;
+  --muted: #a89da1;
+  --line: #352e31;
+  --soft: #2a2427;
+  --accent-fg: #f0708a;
+  --accent-soft: #3a1e25;
+  --accent-text: #f28a9c;
+  --plum-fg: #b3a5e6;
+  --plum-soft: #2a2540;
+  --amber-soft: #3a2e18;
+  --amber-text: #e8b45c;
+  --green-soft: #173326;
+  --green-text: #6fd3a0;
+  --red-soft: #3a1d1b;
+  --red-text: #f2867e;
+  --off: #4a4246;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Áreas seguras del iPhone (notch y barra de inicio) en modo app */
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 12px);
+}
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 12px);
+}
+
+/* Inputs nativos de fecha/hora con el tema */
+input[type='date'],
+input[type='time'] {
+  color-scheme: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

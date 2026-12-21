@@ -1,6 +1,6 @@
 // Tipos de la base de datos. Regénéralos con:
 //   npx supabase gen types typescript --project-id <id> > src/lib/database.types.ts
-// Esta versión está escrita a mano a partir de supabase/migrations/20261214000000_init.sql
+// Esta versión está escrita a mano a partir de supabase/migrations/
 
 export type DateStatus = 'proposed' | 'accepted' | 'done' | 'cancelled';
 
@@ -17,7 +17,6 @@ export type Profile = {
   nickname: string | null;
   birthday: string | null;
   avatar_path: string | null;
-  push_token: string | null;
   created_at: string;
 };
 
@@ -44,6 +43,7 @@ export type CoupleDate = {
   repeats_weekly: boolean;
   notes: string | null;
   status: DateStatus;
+  reminder_sent_at: string | null;
   created_at: string;
 };
 
@@ -81,6 +81,16 @@ export type MemoryComment = {
   created_at: string;
 };
 
+export type PushSubscriptionRow = {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  user_agent: string | null;
+  created_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -91,6 +101,7 @@ export type Database = {
       memories: Table<Memory, 'couple_id' | 'created_by' | 'title'>;
       memory_media: Table<MemoryMedia, 'memory_id' | 'couple_id' | 'path'>;
       memory_comments: Table<MemoryComment, 'memory_id' | 'couple_id' | 'author_id' | 'body'>;
+      push_subscriptions: Table<PushSubscriptionRow, 'user_id' | 'endpoint' | 'p256dh' | 'auth'>;
     };
     Views: { [_ in never]: never };
     Functions: {
