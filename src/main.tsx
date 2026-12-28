@@ -8,7 +8,7 @@ import './index.css';
 
 import { LockScreen } from '@/components/pin';
 import { ProfileForm } from '@/components/profile-form';
-import { TabLayout } from '@/components/tab-layout';
+import { ModalLayout, TabLayout, type ModalHandle } from '@/components/tab-layout';
 import { Spinner } from '@/components/ui';
 import { AppProvider, useApp } from '@/hooks/app';
 import { supabaseConfigured } from '@/lib/supabase';
@@ -104,13 +104,6 @@ const router = createBrowserRouter([
       { path: '/registro', element: <ProfileForm onboarding /> },
       { path: '/vincular', element: <Vincular /> },
       { path: '/seguridad/pin', element: <SeguridadPin /> },
-      { path: '/mis-datos', element: <ProfileForm /> },
-      { path: '/cita/nueva', element: <NuevaCita /> },
-      { path: '/cita/:id/otra-fecha', element: <NuevaCita mode="counter" /> },
-      { path: '/cita/:id/editar', element: <NuevaCita mode="edit" /> },
-      { path: '/recuerdo/nuevo', element: <NuevoRecuerdo /> },
-      { path: '/deseos/nuevo', element: <NuevoDeseo /> },
-      { path: '/recuerdo/:id', element: <Recuerdo /> },
       {
         element: <TabLayout />,
         children: [
@@ -119,6 +112,19 @@ const router = createBrowserRouter([
           { path: '/deseos', element: <Deseos /> },
           { path: '/album', element: <Album /> },
           { path: '/perfil', element: <Perfil /> },
+          {
+            // En escritorio estas pantallas se abren como ventana sobre la pestaña anterior
+            element: <ModalLayout />,
+            children: [
+              { path: '/mis-datos', element: <ProfileForm />, handle: { modal: 'md' } satisfies ModalHandle },
+              { path: '/cita/nueva', element: <NuevaCita />, handle: { modal: 'xl' } satisfies ModalHandle },
+              { path: '/cita/:id/otra-fecha', element: <NuevaCita mode="counter" />, handle: { modal: 'xl' } satisfies ModalHandle },
+              { path: '/cita/:id/editar', element: <NuevaCita mode="edit" />, handle: { modal: 'xl' } satisfies ModalHandle },
+              { path: '/recuerdo/nuevo', element: <NuevoRecuerdo />, handle: { modal: 'md' } satisfies ModalHandle },
+              { path: '/deseos/nuevo', element: <NuevoDeseo />, handle: { modal: 'md' } satisfies ModalHandle },
+              { path: '/recuerdo/:id', element: <Recuerdo />, handle: { modal: 'lg' } satisfies ModalHandle },
+            ],
+          },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },

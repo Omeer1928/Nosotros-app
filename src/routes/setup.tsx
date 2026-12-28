@@ -4,7 +4,7 @@ import { Card, Page } from '@/components/ui';
 /** Se muestra solo si faltan las variables de Supabase (.env.local o Vercel). */
 export default function Setup() {
   return (
-    <Page className="min-h-dvh justify-center md:max-w-md">
+    <Page size="md" className="min-h-dvh justify-center">
       <span className="flex size-16 items-center justify-center rounded-3xl bg-accent text-white">
         <IconHeart size={30} filled />
       </span>

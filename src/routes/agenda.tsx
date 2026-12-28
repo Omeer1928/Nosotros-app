@@ -5,6 +5,7 @@ import { DateRow, ProposalCard } from '@/components/date-cards';
 import { MonthCalendar } from '@/components/month-calendar';
 import { Card, Empty, Page, Title } from '@/components/ui';
 import { useApp } from '@/hooks/app';
+import { useMediaQuery } from '@/hooks/media';
 import { useDates, useSpecialDates } from '@/hooks/data';
 import { upcomingSpecialDates } from '@/lib/special';
 import { Link } from 'react-router';
@@ -16,6 +17,7 @@ export default function Agenda() {
   const special = useSpecialDates(couple?.id);
   const [today] = useState(() => new Date());
   const [selected, setSelected] = useState<Date | null>(null);
+  const wide = useMediaQuery('(min-width: 1024px)');
 
   const list = useMemo(() => dates.data ?? [], [dates.data]);
   const specials = useMemo(() => upcomingSpecialDates(special.data ?? [], me, partner, couple, today), [special.data, me, partner, couple, today]);
@@ -31,10 +33,11 @@ export default function Agenda() {
         <Link to="/deseos?tab=fechas" className="rounded-full bg-amber-soft px-3.5 py-2 text-xs font-bold text-amber-text">Fechas importantes</Link>
       </div>
 
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-[1.1fr_1fr] md:items-start md:gap-6">
-        <Card className="rounded-[26px] px-3">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1.5fr_1fr] lg:items-start lg:gap-6">
+        <Card className="rounded-[26px] px-3 lg:sticky lg:top-8 lg:p-6">
           <MonthCalendar
             toggle
+            size={wide ? 'lg' : 'md'}
             selected={selected}
             onSelect={setSelected}
             markers={(day) => {

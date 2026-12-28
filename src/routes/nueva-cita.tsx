@@ -112,7 +112,7 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
   };
 
   return (
-    <Page className="md:max-w-lg">
+    <Page size="full">
       <TopBar title={mode === 'counter' ? 'Proponer otra fecha' : mode === 'edit' ? 'Modificar cita' : 'Nueva cita'} close />
       {mode !== 'new' ? (
         <p className="rounded-2xl bg-plum-soft px-4 py-3 text-sm text-ink2">
@@ -122,6 +122,8 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
         </p>
       ) : null}
       <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+        <div className="flex flex-col gap-5 md:grid md:grid-cols-2 md:items-start md:gap-8">
+        <div className="flex flex-col gap-5">
         <Field label="¿Qué van a hacer?" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ej. cena, cine, picnic en el parque…" />
 
         <div className="flex flex-wrap gap-2">
@@ -138,6 +140,8 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
           </p>
         </section>
 
+        </div>
+        <div className="flex flex-col gap-5">
         <section className="flex flex-col gap-2">
           <h2 className="flex items-center gap-2 text-[13px] font-semibold text-muted"><IconClock size={15} /> Hora</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -195,6 +199,8 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
         </Card>
 
         <TextArea label="Notas" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Reservar mesa en la terraza" />
+        </div>
+        </div>
 
         {error ? <p role="alert" className="rounded-2xl bg-red-soft px-4 py-3 text-sm font-semibold text-red-text">{error}</p> : null}
         <Button type="submit" loading={create.isPending || reschedule.isPending}>

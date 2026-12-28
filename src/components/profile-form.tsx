@@ -30,7 +30,7 @@ export function ProfileForm({ onboarding }: { onboarding?: boolean }) {
   };
 
   return (
-    <Page className="md:max-w-md">
+    <Page size="md">
       {onboarding ? <Steps current={1} /> : <TopBar title="Mis datos" />}
       {onboarding ? (
         <div>

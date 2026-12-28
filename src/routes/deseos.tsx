@@ -26,7 +26,7 @@ export default function Deseos() {
         ) : null}
       </div>
 
-      <div className="flex rounded-[14px] bg-soft p-1" role="tablist">
+      <div className="flex rounded-[14px] bg-soft p-1 lg:w-fit" role="tablist">
         {[
           { id: 'lugares', label: 'Lugares y planes' },
           { id: 'fechas', label: 'Fechas importantes' },
@@ -36,7 +36,7 @@ export default function Deseos() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setParams(t.id === 'fechas' ? { tab: 'fechas' } : {}, { replace: true })}
-            className={cx('h-10 flex-1 rounded-[11px] text-sm', tab === t.id ? 'bg-surface font-bold shadow-card dark:shadow-none' : 'font-semibold text-muted')}>
+            className={cx('h-10 flex-1 rounded-[11px] text-sm whitespace-nowrap lg:px-5', tab === t.id ? 'bg-surface font-bold shadow-card dark:shadow-none' : 'font-semibold text-muted')}>
             {t.label}
           </button>
         ))}
@@ -75,7 +75,7 @@ function Wishes() {
       </div>
 
       {list.length ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {list.map((w) => <WishCard key={w.id} wish={w} mine={w.created_by === userId} partnerName={firstName(partner?.full_name)} />)}
         </div>
       ) : (
@@ -215,7 +215,7 @@ function SpecialDates() {
   };
 
   return (
-    <>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[1.4fr_1fr] lg:items-start lg:gap-6">
       {upcoming.length ? (
         <div className="flex flex-col gap-2.5">
           {upcoming.map((u) => (
@@ -244,6 +244,7 @@ function SpecialDates() {
         <Empty text="Agreguen sus cumpleaños en Mis datos y la fecha de inicio en Perfil, o creen una fecha especial." />
       )}
 
+      <div className="flex flex-col gap-4">
       {adding ? (
         <Card className="flex flex-col gap-4">
           <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
@@ -274,6 +275,7 @@ function SpecialDates() {
           <IconPlus size={18} /> Agregar fecha importante
         </Button>
       )}
-    </>
+      </div>
+    </div>
   );
 }

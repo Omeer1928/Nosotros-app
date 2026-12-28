@@ -42,7 +42,7 @@ export default function NuevoRecuerdo() {
   };
 
   return (
-    <Page className="md:max-w-lg">
+    <Page size="lg">
       <TopBar title="Nuevo recuerdo" close />
       <form onSubmit={submit} className="flex flex-col gap-4">
         <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1">

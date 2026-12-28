@@ -6,10 +6,38 @@ import { cx } from '@/lib/cx';
 import { IconBack, IconClose } from './icons';
 
 
-/** Columna principal: ancho de celular en el teléfono, centrada y más ancha en PC. */
-export function Page({ children, tabs = false, className }: { children: ReactNode; tabs?: boolean; className?: string }) {
+const PAGE_WIDTH = {
+  md: 'md:max-w-md',
+  lg: 'md:max-w-lg',
+  '2xl': 'md:max-w-2xl',
+  full: 'md:max-w-none',
+  wide: 'md:max-w-none lg:max-w-6xl',
+} as const;
+
+/**
+ * Columna principal: ancho de celular en el teléfono.
+ * Las pantallas de pestañas usan todo el ancho del escritorio (size "wide") junto a la barra lateral.
+ */
+export function Page({
+  children,
+  tabs = false,
+  size,
+  className,
+}: {
+  children: ReactNode;
+  tabs?: boolean;
+  size?: keyof typeof PAGE_WIDTH;
+  className?: string;
+}) {
+  const width = PAGE_WIDTH[size ?? (tabs ? 'wide' : '2xl')];
   return (
-    <main className={cx('pt-safe mx-auto flex w-full max-w-xl flex-col gap-4 px-5 md:max-w-2xl md:px-8', tabs ? 'pb-32' : 'pb-safe', className)}>
+    <main
+      className={cx(
+        'pt-safe mx-auto flex w-full max-w-xl flex-col gap-4 px-5',
+        width,
+        tabs ? 'pb-32 md:px-8 md:pt-8 md:pb-12 lg:px-10' : 'pb-safe md:px-8',
+        className,
+      )}>
       {children}
     </main>
   );

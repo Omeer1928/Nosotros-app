@@ -77,7 +77,7 @@ export default function Perfil() {
   );
 
   return (
-    <Page tabs>
+    <Page tabs size="2xl">
       <Title>Perfil</Title>
 
       <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start">

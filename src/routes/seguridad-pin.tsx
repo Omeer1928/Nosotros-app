@@ -51,7 +51,7 @@ export default function SeguridadPin() {
 
   if (step === 'bio') {
     return (
-      <Page className="md:max-w-md">
+      <Page size="md">
         {registro ? <Steps current={3} /> : <TopBar title="Seguridad" />}
         <h1 className="mt-6 text-[28px] leading-tight font-extrabold tracking-tight">¿Usar huella o Face ID?</h1>
         <p className="text-sm text-muted">Así abres la app más rápido. El PIN seguirá funcionando.</p>
@@ -74,7 +74,7 @@ export default function SeguridadPin() {
   }
 
   return (
-    <Page className="md:max-w-md">
+    <Page size="md">
       {registro ? <Steps current={3} /> : <TopBar title="Seguridad" />}
       <div>
         {registro ? <p className="text-[13px] font-semibold text-accent-fg">Paso 3 de 3</p> : null}

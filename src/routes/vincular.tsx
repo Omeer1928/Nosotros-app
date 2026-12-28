@@ -79,7 +79,7 @@ export default function Vincular() {
   };
 
   return (
-    <Page className="md:max-w-md">
+    <Page size="md">
       <Steps current={2} />
       <div>
         <p className="text-[13px] font-semibold text-accent-fg">Paso 2 de 3</p>

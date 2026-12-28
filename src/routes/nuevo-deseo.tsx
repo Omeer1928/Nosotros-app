@@ -42,7 +42,7 @@ export default function NuevoDeseo() {
   };
 
   return (
-    <Page className="md:max-w-lg">
+    <Page size="lg">
       <TopBar title="Nuevo deseo" close />
       <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
         <section className="flex flex-col gap-2">

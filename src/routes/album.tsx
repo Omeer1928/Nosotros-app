@@ -42,7 +42,7 @@ export default function Album() {
   };
 
   return (
-    <Page tabs className="md:max-w-4xl">
+    <Page tabs>
       <div className="flex items-center justify-between">
         <Title>Nuestro álbum</Title>
         <Link to="/recuerdo/nuevo" aria-label="Nuevo recuerdo" className="flex size-[46px] items-center justify-center rounded-full bg-surface shadow-card dark:shadow-none">

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { ProposalCard } from '@/components/date-cards';
-import { IconBell, IconCalendar, IconChevron, IconGift, IconImage, IconStar } from '@/components/icons';
+import { catOf } from '@/components/wish-categories';
+import { IconBell, IconCalendar, IconChevron, IconGift, IconImage, IconPlus, IconStar } from '@/components/icons';
 import { InstallBanner } from '@/components/install-banner';
 import { Avatar, Card, Page, Title } from '@/components/ui';
 import { useApp } from '@/hooks/app';
@@ -20,7 +21,8 @@ export default function Inicio() {
   const special = useSpecialDates(couple?.id);
   const wishes = useWishes(couple?.id);
   const nextSpecial = upcomingSpecialDates(special.data ?? [], me, partner, couple, now)[0];
-  const pendingWishes = (wishes.data ?? []).filter((w) => !w.done_at).length;
+  const openWishes = (wishes.data ?? []).filter((w) => !w.done_at);
+  const pendingWishes = openWishes.length;
 
   const all = dates.data ?? [];
   const pending = all.filter((d) => d.status === 'proposed' && d.created_by !== userId);
@@ -34,7 +36,9 @@ export default function Inicio() {
     return d.getFullYear() === now.getFullYear() - 1 && Math.abs(sameYearAgo.getTime() - now.getTime()) <= 3 * 86400_000;
   });
   const cover = lastYear ? coverOf(lastYear) : undefined;
-  const coverUrl = useSignedUrls(MEMORIES_BUCKET, [cover]);
+  // Últimos recuerdos: solo se muestran en el panel de escritorio
+  const recent = (memories.data ?? []).slice(0, 4);
+  const coverUrl = useSignedUrls(MEMORIES_BUCKET, [cover, ...recent.map(coverOf)]);
 
   const daysTo = next ? Math.ceil((new Date(next.starts_at).getTime() - now.getTime()) / 86400_000) : 0;
 
@@ -42,25 +46,36 @@ export default function Inicio() {
     <Page tabs>
       <div className="flex items-center justify-between">
         <Title sub={fmt(now, "EEEE, d 'de' MMMM")}>Hola, {me?.nickname || firstName(me?.full_name)}</Title>
-        <Link to="/agenda" aria-label={pending.length ? `${pending.length} propuestas pendientes` : 'Agenda'} className="relative flex size-[46px] items-center justify-center rounded-full bg-surface shadow-card dark:shadow-none">
-          <IconBell />
-          {pending.length ? <span className="absolute top-[11px] right-3 size-[9px] rounded-full border-2 border-surface bg-accent" /> : null}
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Link to="/recuerdo/nuevo" className="hidden h-[46px] items-center gap-2 rounded-[14px] border border-line bg-surface px-4 text-sm font-bold lg:flex">
+            <IconImage size={18} className="text-plum-fg" /> Subir recuerdo
+          </Link>
+          <Link to="/agenda" aria-label={pending.length ? `${pending.length} propuestas pendientes` : 'Agenda'} className="relative flex size-[46px] items-center justify-center rounded-full bg-surface shadow-card lg:rounded-[14px] lg:border lg:border-line lg:shadow-none dark:shadow-none">
+            <IconBell />
+            {pending.length ? <span className="absolute top-[11px] right-3 size-[9px] rounded-full border-2 border-surface bg-accent" /> : null}
+          </Link>
+        </div>
       </div>
 
       <InstallBanner />
 
-      {pending.map((d) => (
-        <ProposalCard key={d.id} date={d} from={partner} />
-      ))}
+      {/* Celular: una columna. PC: panel en cuadrícula de 12 columnas */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-flow-row-dense lg:grid-cols-12 lg:gap-5">
+      {pending.length ? (
+        <div className="flex flex-col gap-4 lg:order-3 lg:col-span-7">
+          {pending.map((d) => (
+            <ProposalCard key={d.id} date={d} from={partner} />
+          ))}
+        </div>
+      ) : null}
 
-      <Card className="rounded-[28px] p-[22px]">
+      <Card className="flex flex-col justify-between rounded-[28px] p-[22px] lg:order-1 lg:col-span-7 lg:p-7">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[13px] font-semibold text-muted">
               {firstName(me?.full_name)} y {firstName(partner?.full_name)} llevan
             </p>
-            <p className="text-[52px] leading-[1.1] font-extrabold tracking-tighter text-accent-fg">
+            <p className="text-[52px] leading-[1.1] font-extrabold tracking-tighter text-accent-fg lg:text-[72px]">
               {stats?.days ?? '—'} <span className="text-lg font-bold tracking-normal text-ink">días juntos</span>
             </p>
           </div>
@@ -85,7 +100,7 @@ export default function Inicio() {
         )}
       </Card>
 
-      <div className="grid grid-cols-3">
+      <div className="grid grid-cols-3 lg:hidden">
         {[
           { to: '/cita/nueva', label: 'Nueva cita', cls: 'bg-accent-soft text-accent-fg', Icon: IconCalendar },
           { to: '/recuerdo/nuevo', label: 'Recuerdo', cls: 'bg-plum-soft text-plum-fg', Icon: IconImage },
@@ -100,13 +115,13 @@ export default function Inicio() {
         ))}
       </div>
 
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3 lg:order-2 lg:col-span-5">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-bold">Próxima cita</h2>
           <Link to="/agenda" className="text-[13px] font-semibold text-accent-fg">Ver todo</Link>
         </div>
         {next ? (
-          <Link to="/agenda" className="flex items-center gap-3.5 rounded-[22px] bg-inverse p-[18px] text-white">
+          <Link to="/agenda" className="flex items-center gap-3.5 rounded-[22px] bg-inverse p-[18px] text-white lg:flex-1 lg:rounded-[26px] lg:p-6">
             <div className="flex h-16 w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10">
               <span className="text-[11px] font-semibold uppercase opacity-80">{fmt(next.starts_at, 'EEE')}</span>
               <span className="text-2xl leading-tight font-extrabold">{fmt(next.starts_at, 'd')}</span>
@@ -128,8 +143,8 @@ export default function Inicio() {
       </section>
 
       {nextSpecial && nextSpecial.days <= 60 ? (
-        <Link to="/deseos?tab=fechas">
-          <Card className="flex items-center gap-3.5 p-3.5">
+        <Link to="/deseos?tab=fechas" className="lg:order-4 lg:col-span-5">
+          <Card className="flex items-center gap-3.5 p-3.5 lg:h-full lg:p-5">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-soft text-amber-text">
               <IconGift size={22} />
             </span>
@@ -144,8 +159,8 @@ export default function Inicio() {
       ) : null}
 
       {lastYear ? (
-        <Link to={`/recuerdo/${lastYear.id}`}>
-          <Card className="flex items-center gap-3.5 p-3">
+        <Link to={`/recuerdo/${lastYear.id}`} className="lg:order-6 lg:col-span-5">
+          <Card className="flex items-center gap-3.5 p-3 lg:h-full">
             <div className="size-[76px] shrink-0 overflow-hidden rounded-2xl bg-plum-soft">
               {cover && coverUrl.data?.[cover] ? <img src={coverUrl.data[cover]} alt="" className="size-full object-cover" /> : null}
             </div>
@@ -158,6 +173,58 @@ export default function Inicio() {
           </Card>
         </Link>
       ) : null}
+
+      <section className="hidden flex-col gap-3.5 lg:order-5 lg:col-span-7 lg:flex">
+        <Card className="flex flex-col gap-3.5 p-5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-bold">Deseos pendientes</h2>
+            <Link to="/deseos" className="text-[13px] font-bold text-accent-fg">{pendingWishes ? `Ver los ${pendingWishes}` : 'Agregar'}</Link>
+          </div>
+          {openWishes.length ? (
+            <div className="grid grid-cols-3 gap-3">
+              {openWishes.slice(0, 3).map((w) => {
+                const c = catOf(w.category);
+                return (
+                  <Link key={w.id} to="/deseos" className="flex flex-col gap-2 rounded-2xl border border-line p-3.5 hover:bg-soft">
+                    <span className={`flex size-9 items-center justify-center rounded-xl ${c.tone}`}><c.Icon size={18} /></span>
+                    <p className="truncate text-sm font-bold">{w.title}</p>
+                    <p className="truncate text-xs text-muted">{w.category}</p>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[13px] font-semibold text-muted">Agreguen lugares que quieran conocer juntos.</p>
+          )}
+        </Card>
+      </section>
+
+      <section className="hidden flex-col gap-3.5 lg:order-7 lg:col-span-12 lg:flex">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-lg font-bold">Últimos recuerdos</h2>
+          <Link to="/album" className="text-[13px] font-bold text-accent-fg">Ir al álbum</Link>
+        </div>
+        {recent.length ? (
+          <div className="grid grid-cols-4 gap-4">
+            {recent.map((m) => {
+              const p = coverOf(m);
+              return (
+                <Link key={m.id} to={`/recuerdo/${m.id}`} className="flex flex-col gap-2">
+                  <div className="aspect-[4/3] overflow-hidden rounded-[18px] bg-plum-soft">
+                    {p && coverUrl.data?.[p] ? <img src={coverUrl.data[p]} alt="" loading="lazy" className="size-full object-cover" /> : null}
+                  </div>
+                  <p className="truncate px-1 text-sm font-bold">{m.title}</p>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <Link to="/recuerdo/nuevo" className="flex items-center gap-3 rounded-[22px] border border-dashed border-line p-5 text-sm font-semibold text-muted hover:bg-soft">
+            <IconPlus size={18} /> Suban su primer recuerdo juntos
+          </Link>
+        )}
+      </section>
+      </div>
     </Page>
   );
 }

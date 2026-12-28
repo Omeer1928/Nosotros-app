@@ -39,7 +39,7 @@ export default function Recuerdo() {
   const circle = 'flex size-11 items-center justify-center rounded-full bg-surface/95 backdrop-blur';
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col md:min-h-0 md:px-4">
       {/* Carrusel de fotos (deslizable) */}
       <div className="relative h-[380px] shrink-0 bg-accent-soft md:mt-4 md:h-[460px] md:overflow-hidden md:rounded-[28px]">
         <div
