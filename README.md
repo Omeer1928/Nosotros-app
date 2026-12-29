@@ -51,6 +51,7 @@ npm run dev                    # http://localhost:5173
    - `supabase/migrations/20261221000050_grants.sql` (permisos; sin esto sale *permission denied for table …*)
    - `supabase/migrations/20261221000060_multi_reminders.sql` (varios recordatorios por cita)
    - `supabase/migrations/20261221000070_wishes_special_dates.sql` (reprogramadas, lista de deseos y fechas importantes)
+   - `supabase/migrations/20261229000000_hardening.sql` (seguridad: nadie cambia quién forma la pareja, autoría real, códigos de vinculación de 6 caracteres y límite de intentos)
 3. **Ingreso por correo:** con la plantilla por defecto llega un **enlace** que inicia sesión al tocarlo. Para que además llegue un **código** (útil en el iPhone con la app instalada) hay que configurar SMTP propio (Authentication → Emails → SMTP Settings, por ejemplo con Resend) y agregar `{{ .Token }}` en la plantilla *Magic link or OTP*.
 4. **Authentication → URL Configuration**: Site URL = la URL de Vercel (o `http://localhost:5173` mientras pruebas) y en Redirect URLs agrega `http://localhost:5173/**` y la de Vercel.
 5. **Project Settings → API Keys**: copia la URL y la *publishable key* a `.env.local`.
@@ -75,6 +76,17 @@ npx web-push generate-vapid-keys           # genera la llave pública y la priva
    Luego ejecuta `supabase/migrations/20261221000100_notifications.sql`.
 
 Con eso: la pareja recibe aviso al proponer/aceptar citas y al subir recuerdos, y ambos reciben el **recordatorio** antes de cada cita (pg_cron revisa cada 5 minutos).
+
+## Pruebas
+
+```bash
+npm test            # lógica (fechas, PIN…) y base de datos real en memoria (RLS, triggers, vinculación)
+npm run test:e2e    # pantallas en Chromium con Supabase simulado: 11 tamaños, claro/oscuro, flujos y accesibilidad
+npm run test:all    # todo lo anterior + tipos + lint
+```
+
+La primera vez, para las pruebas de pantalla: `npx playwright install chromium`.
+El informe queda en `playwright-report/` (`npx playwright show-report`) y las capturas de cada pantalla en `test-results/pantallas/`.
 
 ## Publicar (Vercel)
 

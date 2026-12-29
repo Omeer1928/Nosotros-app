@@ -66,7 +66,9 @@ export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | 
         : { text: 'Propuesta', cls: 'bg-plum-soft text-plum-fg' };
 
   const body = (
-    <div className="flex flex-1 items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 shadow-card dark:shadow-none">
+    <div className="relative flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 shadow-card dark:shadow-none">
+      {/* Toda la tarjeta abre "Modificar" (sin anidar enlaces: "Cómo llegar" queda encima) */}
+      {mine ? <Link to={`/cita/${date.id}/editar`} className="absolute inset-0 rounded-2xl" aria-label={`Modificar ${date.title}`} /> : null}
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-bold">{date.title}</p>
         <p className="mt-0.5 truncate text-xs font-medium text-muted">
@@ -80,8 +82,7 @@ export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | 
               href={`https://www.google.com/maps/search/?api=1&query=${date.place_lat},${date.place_lng}`}
               target="_blank"
               rel="noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-xs font-bold text-accent-fg">
+              className="relative z-10 inline-flex min-h-7 items-center gap-1 text-xs font-bold text-accent-fg">
               <IconPin size={13} /> Cómo llegar
             </a>
           ) : null}
@@ -96,17 +97,11 @@ export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | 
 
   return (
     <div className="flex items-center gap-3">
-      <div className="w-11 text-center">
+      <div className="w-11 shrink-0 text-center">
         <p className="text-[11px] font-semibold text-muted uppercase">{fmt(date.starts_at, 'EEE')}</p>
         <p className="text-lg font-extrabold">{fmt(date.starts_at, 'd')}</p>
       </div>
-      {mine ? (
-        <Link to={`/cita/${date.id}/editar`} className="flex flex-1" aria-label={`Modificar ${date.title}`}>
-          {body}
-        </Link>
-      ) : (
-        body
-      )}
+      {body}
     </div>
   );
 }

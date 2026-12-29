@@ -82,7 +82,13 @@ export function useUpdateCouple() {
 
 // ─── Vinculación ─────────────────────────────────────────
 export const createPairCode = async () => must(await supabase.rpc('create_pair_code'));
-export const redeemPairCode = async (code: string) => must(await supabase.rpc('redeem_pair_code', { p_code: code.trim().toUpperCase() }));
+export const redeemPairCode = async (code: string) => {
+  const res = await supabase.rpc('redeem_pair_code', { p_code: code.trim().toUpperCase() });
+  if (res.error) throw res.error;
+  // null = código inválido, vencido o ya usado (el intento queda registrado en la base de datos)
+  if (!res.data) throw new Error('invalid or expired code');
+  return res.data;
+};
 export const unlinkCouple = async () => {
   const { error } = await supabase.rpc('unlink_couple');
   if (error) throw error;

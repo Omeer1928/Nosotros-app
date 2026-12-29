@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { useApp } from '@/hooks/app';
@@ -89,12 +89,12 @@ function Sidebar() {
   const src = (p?: string | null) => (p ? avatars.data?.[p] : null);
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[88px] flex-col gap-6 border-r border-line bg-surface px-3 py-7 md:flex lg:w-64 lg:px-5">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[88px] flex-col gap-6 overflow-y-auto border-r [&>*]:shrink-0 border-line bg-surface px-3 py-7 md:flex lg:w-64 lg:px-5">
       <Link to="/" className="flex items-center justify-center gap-2.5 lg:justify-start lg:px-2">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-white">
           <IconHeart filled size={20} />
         </span>
-        <span className="hidden text-[21px] font-extrabold tracking-tight lg:inline">Nosotros</span>
+        <span className="sr-only text-[21px] font-extrabold tracking-tight lg:not-sr-only">Nosotros</span>
       </Link>
 
       <Link
@@ -122,22 +122,23 @@ function Sidebar() {
               <t.Icon size={20} />
               {t.to === '/agenda' && pending ? <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-surface bg-plum lg:hidden" /> : null}
             </span>
-            <span className="hidden lg:inline">{t.label}</span>
+            <span className="sr-only lg:not-sr-only">{t.label}</span>
+            {t.to === '/agenda' && pending ? <span className="sr-only">, {pending === 1 ? '1 propuesta por responder' : `${pending} propuestas por responder`}</span> : null}
             {t.to === '/agenda' && pending ? (
-              <span className="ml-auto hidden h-5 min-w-5 items-center justify-center rounded-full bg-plum px-1.5 text-[11px] font-bold text-white lg:flex">{pending}</span>
+              <span aria-hidden="true" className="ml-auto hidden h-5 min-w-5 items-center justify-center rounded-full bg-plum px-1.5 text-[11px] font-bold text-white lg:flex">{pending}</span>
             ) : null}
           </NavLink>
         ))}
       </nav>
 
       <Link to="/perfil" className="mt-auto flex items-center justify-center gap-3 rounded-2xl p-2 hover:bg-soft lg:justify-start lg:bg-bg lg:p-3.5">
-        <div className="flex">
+        <div className="flex" aria-hidden="true">
           <Avatar name={me?.full_name} src={src(me?.avatar_path)} size={34} />
           <span className="-ml-2.5 hidden lg:block">
             <Avatar name={partner?.full_name} src={src(partner?.avatar_path)} size={34} tone="plum" />
           </span>
         </div>
-        <div className="hidden min-w-0 lg:block">
+        <div className="sr-only min-w-0 lg:not-sr-only">
           <p className="truncate text-sm font-bold">
             {firstName(me?.full_name)} y {firstName(partner?.full_name)}
           </p>
@@ -164,12 +165,13 @@ export function ModalLayout() {
     else navigate(lastTab);
   };
 
+  // El mapa de ubicación tiene su propio cierre con Esc
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !document.querySelector('[aria-label="Elegir ubicación"]')) close();
+  });
+
   useEffect(() => {
     if (!desktop) return;
-    const onKey = (e: KeyboardEvent) => {
-      // El mapa de ubicación tiene su propio cierre
-      if (e.key === 'Escape' && !document.querySelector('[aria-label="Elegir ubicación"]')) close();
-    };
     window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -177,7 +179,6 @@ export function ModalLayout() {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-    // close solo depende de navigate, que es estable
   }, [desktop]);
 
   if (!desktop) return <Outlet />;

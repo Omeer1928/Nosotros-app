@@ -152,7 +152,7 @@ export default function Perfil() {
             <Row icon={<IconBadge tone="soft"><IconLogout /></IconBadge>} label="Cerrar sesión" last onClick={() => supabase.auth.signOut()} />
           </Card>
 
-          <button type="button" onClick={() => s.setThemeMode('system')} className="text-center text-xs text-muted">
+          <button type="button" onClick={() => s.setThemeMode('system')} className="min-h-9 text-center text-xs text-muted">
             Tema: {s.themeMode === 'system' ? 'según el sistema' : s.themeMode === 'dark' ? 'oscuro' : 'claro'}
             {s.themeMode !== 'system' ? ' · toca para seguir al sistema' : ''}
           </button>

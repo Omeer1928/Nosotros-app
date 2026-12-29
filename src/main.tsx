@@ -80,7 +80,10 @@ function Gate() {
   const showLock = lockEnabled && !unlocked && !(at('/seguridad/pin') && search.includes('registro'));
   return (
     <>
-      <Outlet />
+      {/* Con la app bloqueada, lo de atrás no se puede tocar ni leer con lector de pantalla */}
+      <div inert={showLock} aria-hidden={showLock || undefined}>
+        <Outlet />
+      </div>
       {showLock ? <LockScreen onUnlock={() => setUnlocked(true)} /> : null}
     </>
   );

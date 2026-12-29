@@ -47,10 +47,10 @@ export default function Inicio() {
       <div className="flex items-center justify-between">
         <Title sub={fmt(now, "EEEE, d 'de' MMMM")}>Hola, {me?.nickname || firstName(me?.full_name)}</Title>
         <div className="flex items-center gap-2.5">
-          <Link to="/recuerdo/nuevo" className="hidden h-[46px] items-center gap-2 rounded-[14px] border border-line bg-surface px-4 text-sm font-bold lg:flex">
+          <Link to="/recuerdo/nuevo" className="hidden h-[46px] items-center gap-2 rounded-[14px] border border-line bg-surface px-4 text-sm font-bold xl:flex">
             <IconImage size={18} className="text-plum-fg" /> Subir recuerdo
           </Link>
-          <Link to="/agenda" aria-label={pending.length ? `${pending.length} propuestas pendientes` : 'Agenda'} className="relative flex size-[46px] items-center justify-center rounded-full bg-surface shadow-card lg:rounded-[14px] lg:border lg:border-line lg:shadow-none dark:shadow-none">
+          <Link to="/agenda" aria-label={pending.length ? `${pending.length} propuestas pendientes` : 'Agenda'} className="relative flex size-[46px] items-center justify-center rounded-full bg-surface shadow-card xl:rounded-[14px] xl:border xl:border-line xl:shadow-none dark:shadow-none">
             <IconBell />
             {pending.length ? <span className="absolute top-[11px] right-3 size-[9px] rounded-full border-2 border-surface bg-accent" /> : null}
           </Link>
@@ -59,27 +59,27 @@ export default function Inicio() {
 
       <InstallBanner />
 
-      {/* Celular: una columna. PC: panel en cuadrícula de 12 columnas */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-flow-row-dense lg:grid-cols-12 lg:gap-5">
+      {/* Celular y tablet: una columna. PC (≥ 1280 px): panel en cuadrícula de 12 columnas */}
+      <div className="flex flex-col gap-4 xl:grid xl:grid-flow-row-dense xl:grid-cols-12 xl:gap-5">
       {pending.length ? (
-        <div className="flex flex-col gap-4 lg:order-3 lg:col-span-7">
+        <div className="flex flex-col gap-4 xl:order-3 xl:col-span-7">
           {pending.map((d) => (
             <ProposalCard key={d.id} date={d} from={partner} />
           ))}
         </div>
       ) : null}
 
-      <Card className="flex flex-col justify-between rounded-[28px] p-[22px] lg:order-1 lg:col-span-7 lg:p-7">
+      <Card className="flex flex-col justify-between rounded-[28px] p-[22px] xl:order-1 xl:col-span-7 xl:p-7">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[13px] font-semibold text-muted">
               {firstName(me?.full_name)} y {firstName(partner?.full_name)} llevan
             </p>
-            <p className="text-[52px] leading-[1.1] font-extrabold tracking-tighter text-accent-fg lg:text-[72px]">
-              {stats?.days ?? '—'} <span className="text-lg font-bold tracking-normal text-ink">días juntos</span>
+            <p className="text-[44px] leading-[1.1] font-extrabold tracking-tighter text-accent-fg min-[375px]:text-[52px] xl:text-[72px]">
+              {stats?.days ?? '—'} <span className="text-lg font-bold tracking-normal whitespace-nowrap text-ink">días juntos</span>
             </p>
           </div>
-          <div className="flex">
+          <div className="hidden min-[360px]:flex">
             <Avatar name={me?.full_name} src={me?.avatar_path ? avatars.data?.[me.avatar_path] : null} />
             <span className="-ml-3">
               <Avatar name={partner?.full_name} src={partner?.avatar_path ? avatars.data?.[partner.avatar_path] : null} tone="plum" />
@@ -96,11 +96,11 @@ export default function Inicio() {
             </p>
           </>
         ) : (
-          <Link to="/perfil" className="mt-2 block text-[13px] font-semibold text-accent-fg">Agrega en Perfil desde cuándo están juntos →</Link>
+          <Link to="/perfil" className="mt-1 block py-1.5 text-[13px] font-semibold text-accent-fg">Agrega en Perfil desde cuándo están juntos →</Link>
         )}
       </Card>
 
-      <div className="grid grid-cols-3 lg:hidden">
+      <div className="grid grid-cols-3 xl:hidden">
         {[
           { to: '/cita/nueva', label: 'Nueva cita', cls: 'bg-accent-soft text-accent-fg', Icon: IconCalendar },
           { to: '/recuerdo/nuevo', label: 'Recuerdo', cls: 'bg-plum-soft text-plum-fg', Icon: IconImage },
@@ -115,13 +115,13 @@ export default function Inicio() {
         ))}
       </div>
 
-      <section className="flex flex-col gap-3 lg:order-2 lg:col-span-5">
+      <section className="flex flex-col gap-3 xl:order-2 xl:col-span-5">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-bold">Próxima cita</h2>
-          <Link to="/agenda" className="text-[13px] font-semibold text-accent-fg">Ver todo</Link>
+          <Link to="/agenda" className="-my-1 py-1.5 text-[13px] font-semibold text-accent-fg">Ver todo</Link>
         </div>
         {next ? (
-          <Link to="/agenda" className="flex items-center gap-3.5 rounded-[22px] bg-inverse p-[18px] text-white lg:flex-1 lg:rounded-[26px] lg:p-6">
+          <Link to="/agenda" className="flex items-center gap-3.5 rounded-[22px] bg-inverse p-[18px] text-white xl:flex-1 xl:rounded-[26px] xl:p-6">
             <div className="flex h-16 w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10">
               <span className="text-[11px] font-semibold uppercase opacity-80">{fmt(next.starts_at, 'EEE')}</span>
               <span className="text-2xl leading-tight font-extrabold">{fmt(next.starts_at, 'd')}</span>
@@ -143,8 +143,8 @@ export default function Inicio() {
       </section>
 
       {nextSpecial && nextSpecial.days <= 60 ? (
-        <Link to="/deseos?tab=fechas" className="lg:order-4 lg:col-span-5">
-          <Card className="flex items-center gap-3.5 p-3.5 lg:h-full lg:p-5">
+        <Link to="/deseos?tab=fechas" className="xl:order-4 xl:col-span-5">
+          <Card className="flex items-center gap-3.5 p-3.5 xl:h-full xl:p-5">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-soft text-amber-text">
               <IconGift size={22} />
             </span>
@@ -159,8 +159,8 @@ export default function Inicio() {
       ) : null}
 
       {lastYear ? (
-        <Link to={`/recuerdo/${lastYear.id}`} className="lg:order-6 lg:col-span-5">
-          <Card className="flex items-center gap-3.5 p-3 lg:h-full">
+        <Link to={`/recuerdo/${lastYear.id}`} className="xl:order-6 xl:col-span-5">
+          <Card className="flex items-center gap-3.5 p-3 xl:h-full">
             <div className="size-[76px] shrink-0 overflow-hidden rounded-2xl bg-plum-soft">
               {cover && coverUrl.data?.[cover] ? <img src={coverUrl.data[cover]} alt="" className="size-full object-cover" /> : null}
             </div>
@@ -174,11 +174,11 @@ export default function Inicio() {
         </Link>
       ) : null}
 
-      <section className="hidden flex-col gap-3.5 lg:order-5 lg:col-span-7 lg:flex">
+      <section className="hidden flex-col gap-3.5 xl:order-5 xl:col-span-7 xl:flex">
         <Card className="flex flex-col gap-3.5 p-5">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-bold">Deseos pendientes</h2>
-            <Link to="/deseos" className="text-[13px] font-bold text-accent-fg">{pendingWishes ? `Ver los ${pendingWishes}` : 'Agregar'}</Link>
+            <Link to="/deseos" className="-my-1 py-1.5 text-[13px] font-bold text-accent-fg">{pendingWishes ? `Ver los ${pendingWishes}` : 'Agregar'}</Link>
           </div>
           {openWishes.length ? (
             <div className="grid grid-cols-3 gap-3">
@@ -199,10 +199,10 @@ export default function Inicio() {
         </Card>
       </section>
 
-      <section className="hidden flex-col gap-3.5 lg:order-7 lg:col-span-12 lg:flex">
+      <section className="hidden flex-col gap-3.5 xl:order-7 xl:col-span-12 xl:flex">
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-bold">Últimos recuerdos</h2>
-          <Link to="/album" className="text-[13px] font-bold text-accent-fg">Ir al álbum</Link>
+          <Link to="/album" className="-my-1 py-1.5 text-[13px] font-bold text-accent-fg">Ir al álbum</Link>
         </div>
         {recent.length ? (
           <div className="grid grid-cols-4 gap-4">

@@ -1,0 +1,582 @@
+// Flujos completos de la app, como los haría una pareja de verdad.
+import { addDays, format } from 'date-fns';
+import { es } from 'date-fns/locale';
+
+import { expect, test, type Page } from '@playwright/test';
+
+import { open } from './helpers';
+import { A } from './mock';
+
+const MOBILE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+const dayLabel = (d: Date) => format(d, "EEEE d 'de' MMMM", { locale: es });
+
+/** El día del calendario (si cae en otro mes, avanza el calendario). */
+async function pickDay(page: Page, d: Date) {
+  const btn = page.getByRole('button', { name: dayLabel(d), exact: true });
+  if (!(await btn.count())) await page.getByRole('button', { name: 'Mes siguiente' }).click();
+  await btn.click();
+}
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación principal' }).filter({ visible: true });
+
+test.describe('Ingreso, registro y vinculación', () => {
+  test.use({ viewport: MOBILE });
+
+  test('login: pide el correo, luego el código; un código malo avisa y el bueno entra', async ({ page }) => {
+    const { errors } = await open(page, 'login', '/login');
+    const send = page.getByRole('button', { name: 'Enviar código' });
+    await expect(send).toBeDisabled();
+    await page.getByLabel('Correo').fill('ana@correo.com');
+    await send.click();
+    await expect(page.getByText('toca el enlace')).toBeVisible();
+    await page.getByLabel('Código (si te llegó uno)').fill('000000');
+    await page.getByRole('button', { name: 'Entrar con código' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Código incorrecto o vencido');
+    await page.getByLabel('Código (si te llegó uno)').fill('123456');
+    await page.getByRole('button', { name: 'Entrar con código' }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+    expect(errors).toEqual([]);
+  });
+
+  test('login: se puede corregir el correo', async ({ page }) => {
+    await open(page, 'login', '/login');
+    await page.getByLabel('Correo').fill('ana@correo.com');
+    await page.getByRole('button', { name: 'Enviar código' }).click();
+    await page.getByRole('button', { name: /Volver a intentar/ }).click();
+    await expect(page.getByLabel('Correo')).toBeEnabled();
+  });
+
+  test('sin sesión, cualquier pantalla lleva al login', async ({ page }) => {
+    for (const path of ['/', '/agenda', '/cita/nueva', '/perfil', '/recuerdo/m1']) {
+      await open(page, 'login', path);
+      await expect(page).toHaveURL(/\/login$/);
+    }
+  });
+
+  test('registro: el botón se activa con un nombre de 2+ letras y guarda los datos', async ({ page }) => {
+    const { mock } = await open(page, 'registro', '/');
+    await expect(page).toHaveURL(/\/registro$/);
+    const next = page.getByRole('button', { name: /Continuar|Guardar|Siguiente/ });
+    await page.getByLabel('Nombre').fill('A');
+    await expect(next).toBeDisabled();
+    await page.getByLabel('Nombre').fill('Ana Torres');
+    await page.getByLabel('¿Cómo te dice tu pareja?').fill('Anita');
+    await next.click();
+    await expect.poll(() => mock.writes.find((w) => w.table === 'profiles')?.body).toMatchObject({ full_name: 'Ana Torres', nickname: 'Anita' });
+  });
+
+  test('vincular: muestra el código, rechaza uno equivocado y acepta el correcto', async ({ page }) => {
+    await open(page, 'vincular', '/');
+    await expect(page).toHaveURL(/\/vincular$/);
+    await expect(page.getByText('AMOR-7K3QX9').first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Escanear' }).click();
+    await page.getByLabel('O escribe el código').fill('AMOR-ZZZZZZ');
+    await page.getByRole('button', { name: 'Vincular' }).click();
+    await expect(page.getByText('El código no es válido o ya venció')).toBeVisible();
+    await page.waitForTimeout(1600); // pausa entre intentos
+    await page.getByLabel('O escribe el código').fill('amor-7k3qx9');
+    await page.getByRole('button', { name: 'Vincular' }).click();
+    await expect(page).toHaveURL(/\/seguridad\/pin\?registro=1/);
+  });
+});
+
+test.describe('Citas', () => {
+  test.use({ viewport: MOBILE });
+
+  test('nueva cita: explica qué falta en vez de dejar el botón gris', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    const submit = page.getByRole('button', { name: 'Proponer cita' });
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(page.getByRole('alert')).toContainText('Escribe qué van a hacer');
+    await page.getByLabel('¿Qué van a hacer?').fill('Cine');
+    await page.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page.getByRole('alert')).toContainText('Elige el día');
+  });
+
+  test('nueva cita: no deja elegir días pasados', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    const yesterday = addDays(new Date(), -1);
+    const btn = page.getByRole('button', { name: dayLabel(yesterday), exact: true });
+    if (await btn.count()) await expect(btn).toBeDisabled();
+  });
+
+  test('nueva cita: se propone con día, hora, lugar y varios recordatorios', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/cita/nueva');
+    await page.getByLabel('¿Qué van a hacer?').fill('Cena de aniversario');
+    await page.getByRole('button', { name: 'Cine', exact: true }).click();
+    const day = addDays(new Date(), 3);
+    await pickDay(page, day);
+    await page.getByLabel('Hora').fill('20:30');
+    await page.getByLabel('Lugar').fill('Central, Barranco');
+    await page.getByRole('button', { name: '1 semana antes' }).click();
+    await page.getByRole('button', { name: '1 h antes' }).click(); // lo quita
+    await page.getByLabel('Notas').fill('Reservé mesa');
+    await page.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    const sent = mock.writes.find((w) => w.table === 'dates' && w.method === 'POST')!.body as Record<string, unknown>;
+    expect(sent).toMatchObject({ title: 'Cena de aniversario', category: 'Cine', place_name: 'Central, Barranco', notes: 'Reservé mesa', status: 'proposed', remind_offsets: [10080, 1440] });
+    const start = new Date(sent.starts_at as string);
+    expect(format(start, 'yyyy-MM-dd HH:mm')).toBe(`${format(day, 'yyyy-MM-dd')} 20:30`);
+    await expect(page.getByText('Cena de aniversario')).toBeVisible();
+  });
+
+  test('nueva cita: hoy a una hora que ya pasó se rechaza', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    await page.getByLabel('¿Qué van a hacer?').fill('Café');
+    await pickDay(page, new Date());
+    await page.getByLabel('Hora').fill('00:00');
+    await page.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page.getByRole('alert')).toContainText('Esa hora ya pasó');
+  });
+
+  test('propuesta en Inicio: Aceptar la confirma', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/');
+    await expect(page.getByText('Luis reprogramó la cita')).toBeVisible();
+    await page.getByRole('button', { name: 'Aceptar' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.method === 'PATCH' && w.table === 'dates')?.body).toEqual({ status: 'accepted' });
+    await expect(page.getByText('Luis reprogramó la cita')).toHaveCount(0);
+  });
+
+  test('propuesta: Rechazar pide confirmación; si se cancela no hace nada', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/');
+    page.once('dialog', (d) => d.dismiss());
+    await page.getByRole('button', { name: 'Rechazar' }).click();
+    await page.waitForTimeout(300);
+    expect(mock.writes.filter((w) => w.method === 'PATCH')).toEqual([]);
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Rechazar' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.method === 'PATCH')?.body).toEqual({ status: 'cancelled' });
+  });
+
+  test('propuesta: "Otra fecha" reprograma la misma cita (no la cancela)', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/');
+    await page.getByRole('button', { name: 'Otra fecha' }).click();
+    await expect(page).toHaveURL(/\/cita\/d3\/otra-fecha$/);
+    await expect(page.getByLabel('¿Qué van a hacer?')).toHaveValue('Navidad con la familia');
+    await pickDay(page, addDays(new Date(), 6));
+    await page.getByRole('button', { name: 'Enviar nueva propuesta' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    const patch = mock.writes.find((w) => w.method === 'PATCH')!.body as Record<string, unknown>;
+    expect(patch.status).toBe('proposed');
+    expect(patch.rescheduled_at).toBeTruthy();
+    expect(mock.writes.some((w) => (w.body as Record<string, unknown>)?.status === 'cancelled')).toBe(false);
+  });
+
+  test('cita propia aceptada: cambiar solo las notas no la vuelve a mandar', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/cita/d2/editar');
+    await expect(page.getByText('tendrá que aceptarla de nuevo')).toBeVisible();
+    await page.getByLabel('Notas').fill('Llevar regalo');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    const patch = mock.writes.find((w) => w.method === 'PATCH')!.body as Record<string, unknown>;
+    expect(patch.notes).toBe('Llevar regalo');
+    expect(patch.status).toBeUndefined();
+  });
+
+  test('cita propia aceptada: cambiar el lugar la deja "Reprogramada"', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/cita/d2/editar');
+    await page.getByLabel('Lugar').fill('Otro restaurante');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    expect(mock.writes.find((w) => w.method === 'PATCH')!.body).toMatchObject({ status: 'proposed', place_name: 'Otro restaurante' });
+  });
+
+  test('cita propia: "Cancelar esta cita" pide confirmación y la cancela', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/cita/d2/editar');
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Cancelar esta cita' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    expect(mock.writes.find((w) => w.method === 'PATCH')!.body).toEqual({ status: 'cancelled' });
+  });
+
+  test('agenda: tocar un día filtra las citas; tocarlo otra vez vuelve a "Próximas"', async ({ page }) => {
+    await open(page, 'ok', '/agenda');
+    await expect(page.getByRole('heading', { name: 'Próximas' })).toBeVisible();
+    const day = addDays(new Date(), 5);
+    await pickDay(page, day);
+    await expect(page.getByText('Cena en Barranco')).toBeVisible();
+    await expect(page.getByText('Noche de pelis')).toHaveCount(0);
+    await page.getByRole('button', { name: dayLabel(day), exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Próximas' })).toBeVisible();
+  });
+
+  test('agenda: las citas propias abren "Modificar" y "Cómo llegar" va a Google Maps', async ({ page }) => {
+    await open(page, 'ok', '/agenda');
+    const maps = page.getByRole('link', { name: 'Cómo llegar' });
+    await expect(maps).toHaveAttribute('href', /google\.com\/maps.*-12\.1491/);
+    await expect(maps).toHaveAttribute('target', '_blank');
+    await page.getByRole('link', { name: 'Modificar Cena en Barranco' }).click();
+    await expect(page).toHaveURL(/\/cita\/d2\/editar$/);
+  });
+
+  test('agenda: las citas de la pareja no se pueden modificar', async ({ page }) => {
+    await open(page, 'ok', '/agenda');
+    await expect(page.getByRole('link', { name: 'Modificar Navidad con la familia' })).toHaveCount(0);
+  });
+});
+
+test.describe('Deseos y fechas importantes', () => {
+  test.use({ viewport: MOBILE });
+
+  test('filtrar por categoría y ver los cumplidos', async ({ page }) => {
+    await open(page, 'ok', '/deseos');
+    await expect(page.getByRole('button', { name: 'Todos · 4' })).toBeVisible();
+    await page.getByRole('button', { name: 'Viajes · 1' }).click();
+    await expect(page.getByText('Viaje a Cusco')).toBeVisible();
+    await expect(page.getByText('Jockey Plaza')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Todos · 4' }).click();
+    await page.getByRole('switch', { name: 'Ver deseos cumplidos' }).click();
+    await expect(page.getByText('Clase de cerámica')).toBeVisible();
+  });
+
+  test('agregar un deseo', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos/nuevo');
+    await page.getByRole('button', { name: 'Viajes' }).click();
+    await page.getByLabel('¿Qué quieren hacer o conocer?').fill('Ir a Máncora');
+    await page.getByLabel('Enlace').fill('https://tiktok.com/x');
+    await page.getByRole('button', { name: 'Agregar a la lista' }).click();
+    await expect(page).toHaveURL(/\/deseos$/);
+    expect(mock.writes.find((w) => w.table === 'wishes')!.body).toMatchObject({ title: 'Ir a Máncora', category: 'Viajes', link: 'https://tiktok.com/x' });
+  });
+
+  test('un deseo sin título no se guarda', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos/nuevo');
+    await page.getByRole('button', { name: 'Agregar a la lista' }).click();
+    await page.waitForTimeout(300);
+    expect(mock.writes).toEqual([]);
+    await expect(page).toHaveURL(/\/deseos\/nuevo$/);
+  });
+
+  test('"Agendar cita" desde un deseo llena la cita y luego lo marca', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos');
+    await page.getByRole('button', { name: 'Viajes · 1' }).click();
+    await page.getByRole('link', { name: /Agendar cita/ }).first().click();
+    await expect(page).toHaveURL(/\/cita\/nueva\?/);
+    await expect(page.getByLabel('¿Qué van a hacer?')).toHaveValue('Viaje a Cusco');
+    await pickDay(page, addDays(new Date(), 8));
+    await page.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    await expect.poll(() => mock.writes.find((w) => w.table === 'wishes' && w.method === 'PATCH')?.body).toMatchObject({ date_id: expect.any(String) });
+  });
+
+  test('"¡Lo hicimos!" marca el deseo como cumplido', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos');
+    await page.getByRole('button', { name: /Lo hicimos/ }).first().click();
+    await expect.poll(() => (mock.writes.find((w) => w.method === 'PATCH')?.body as Record<string, unknown>)?.done_at).toBeTruthy();
+  });
+
+  test('fechas importantes: incluye cumpleaños y aniversario automáticos, y se agrega una nueva', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos?tab=fechas');
+    await expect(page.getByText('Cumpleaños de Luis')).toBeVisible();
+    await expect(page.getByText('Cumpleaños de Anita')).toBeVisible();
+    await expect(page.getByText('Nuestro aniversario')).toBeVisible();
+    await expect(page.getByText('Primer beso')).toBeVisible();
+    await page.getByRole('button', { name: 'Agregar fecha importante' }).click();
+    await page.getByRole('button', { name: 'Guardar fecha' }).click();
+    await expect(page.getByRole('alert')).not.toBeEmpty();
+    await page.getByLabel('Nombre').fill('Día que nos mudamos');
+    await page.getByLabel('Fecha').fill('2025-03-15');
+    await page.getByRole('button', { name: 'Guardar fecha' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.table === 'special_dates')?.body).toMatchObject({ title: 'Día que nos mudamos', date: '2025-03-15', yearly: true });
+  });
+
+  test('las fechas automáticas no se pueden borrar; las propias sí', async ({ page }) => {
+    await open(page, 'ok', '/deseos?tab=fechas');
+    await expect(page.getByRole('button', { name: 'Eliminar Primer beso' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Eliminar Nuestro aniversario' })).toHaveCount(0);
+  });
+});
+
+test.describe('Álbum y recuerdos', () => {
+  test.use({ viewport: MOBILE });
+
+  test('filtro Favoritos y Viajes', async ({ page }) => {
+    await open(page, 'ok', '/album');
+    await page.getByRole('button', { name: 'Favoritos' }).click();
+    await expect(page.getByText('Picnic en el Malecón')).toBeVisible();
+    await expect(page.getByText('Concierto')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Viajes' }).click();
+    await expect(page.getByText('Viaje a Paracas')).toBeVisible();
+  });
+
+  test('abrir un recuerdo, comentar, marcar favorito y volver', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/album');
+    await page.getByRole('link', { name: /Concierto/ }).click();
+    await expect(page).toHaveURL(/\/recuerdo\/m2$/);
+    await expect(page.getByRole('img', { name: 'Foto 1 de 3' })).toBeVisible();
+    const send = page.getByRole('button', { name: 'Enviar comentario' });
+    await expect(send).toBeDisabled();
+    await page.getByLabel('Escribe un comentario').fill('¡Qué noche!');
+    await send.click();
+    await expect.poll(() => mock.writes.find((w) => w.table === 'memory_comments')?.body).toMatchObject({ body: '¡Qué noche!', author_id: A });
+    await page.getByRole('button', { name: 'Marcar como favorito' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.table === 'memories')?.body).toEqual({ is_favorite: true });
+    await page.getByRole('button', { name: 'Volver' }).click();
+    await expect(page).toHaveURL(/\/album$/);
+  });
+
+  test('subir un recuerdo con fotos', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/recuerdo/nuevo');
+    // Foto de prueba (PNG de 2×2)
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+    await page.locator('input[type="file"]').setInputFiles([
+      { name: 'a.png', mimeType: 'image/png', buffer: png },
+      { name: 'b.png', mimeType: 'image/png', buffer: png },
+    ]);
+    await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(2);
+    await page.getByRole('button', { name: 'Quitar foto 2' }).click();
+    await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(1);
+    const save = page.getByRole('button', { name: 'Guardar recuerdo' });
+    await expect(save).toBeDisabled();
+    await page.getByLabel('Título').fill('Atardecer en Barranco');
+    await save.click();
+    await expect(page).toHaveURL(/\/recuerdo\/new-memories-/);
+    expect(mock.writes.find((w) => w.table === 'memories')!.body).toMatchObject({ title: 'Atardecer en Barranco' });
+    expect((mock.writes.find((w) => w.table === 'memory_media')!.body as unknown[]).length).toBe(1);
+  });
+});
+
+test.describe('Perfil, tema y PIN', () => {
+  test.use({ viewport: MOBILE });
+
+  test('modo oscuro se activa y se mantiene al recargar', async ({ page }) => {
+    await open(page, 'ok', '/perfil', { theme: 'light' });
+    await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await page.getByRole('switch', { name: 'Modo oscuro' }).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+  });
+
+  test('crear PIN: si no coinciden avisa; si coinciden lo guarda y activa el bloqueo', async ({ page }) => {
+    await open(page, 'ok', '/seguridad/pin');
+    for (const d of '1234') await page.getByRole('button', { name: d, exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Confirma tu PIN' })).toBeVisible();
+    for (const d of '9999') await page.getByRole('button', { name: d, exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('Los PIN no coinciden, intenta de nuevo');
+    for (const d of '2580') await page.keyboard.press(d);
+    for (const d of '2580') await page.keyboard.press(d);
+    await expect(page).toHaveURL(/\/perfil$/);
+    const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('nosotros-settings')!).state);
+    expect(settings.lockEnabled).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem('nosotros-pin'))).not.toContain('2580');
+  });
+
+  test('bloqueo: PIN incorrecto avisa, el correcto abre; recargar enseguida no lo vuelve a pedir', async ({ page }) => {
+    await open(page, 'ok', '/seguridad/pin');
+    for (const d of '24682468') await page.keyboard.press(d);
+    await expect(page).toHaveURL(/\/perfil$/);
+    // Simula que pasaron 10 minutos sin usar la app
+    await page.evaluate(() => localStorage.setItem('nosotros-last-active', String(Date.now() - 10 * 60_000)));
+    await page.reload();
+    await expect(page.getByText('Ingresa tu PIN para abrir Nosotros')).toBeVisible();
+    // Lo de atrás no se puede tocar
+    await expect(page.getByRole('switch', { name: 'Modo oscuro' })).toHaveCount(0);
+    for (const d of '1111') await page.keyboard.press(d);
+    await expect(page.getByRole('alert')).toHaveText('PIN incorrecto');
+    for (const d of '2468') await page.keyboard.press(d);
+    await expect(page.getByText('Ingresa tu PIN para abrir Nosotros')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('switch', { name: 'Modo oscuro' })).toBeVisible();
+    await expect(page.getByText('Ingresa tu PIN para abrir Nosotros')).toHaveCount(0);
+  });
+
+  test('desvincular pide confirmación y lleva a vincular', async ({ page }) => {
+    await open(page, 'ok', '/perfil');
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Desvincular pareja' }).click();
+    await expect(page).toHaveURL(/\/vincular$/);
+  });
+
+  test('cerrar sesión lleva al login', async ({ page }) => {
+    await open(page, 'ok', '/perfil');
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test('mis datos: guarda el nombre y vuelve', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/perfil');
+    await page.getByRole('button', { name: 'Mis datos' }).click();
+    await expect(page.getByLabel('Nombre')).toHaveValue('Ana Torres');
+    await page.getByLabel('Nombre').fill('Ana María Torres');
+    await page.getByRole('button', { name: /Guardar/ }).click();
+    await expect(page).toHaveURL(/\/perfil$/);
+    expect(mock.writes.find((w) => w.table === 'profiles')!.body).toMatchObject({ full_name: 'Ana María Torres' });
+  });
+});
+
+test.describe('Navegación en el celular', () => {
+  test.use({ viewport: MOBILE });
+
+  test('la barra de abajo lleva a cada pestaña y marca la actual', async ({ page }) => {
+    await open(page, 'ok', '/');
+    for (const [name, url] of [['Agenda', /\/agenda$/], ['Deseos', /\/deseos$/], ['Álbum', /\/album$/], ['Perfil', /\/perfil$/], ['Inicio', /\/$/]] as const) {
+      await nav(page).getByRole('link', { name }).click();
+      await expect(page).toHaveURL(url);
+      await expect(nav(page).getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    }
+  });
+
+  test('el botón + abre nueva cita y ahí no se ve la barra de abajo', async ({ page }) => {
+    await open(page, 'ok', '/');
+    await page.getByRole('link', { name: 'Crear cita' }).click();
+    await expect(page).toHaveURL(/\/cita\/nueva$/);
+    await expect(nav(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('una dirección que no existe vuelve al inicio', async ({ page }) => {
+    await open(page, 'ok', '/no-existe');
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('no hay barra lateral en el celular', async ({ page }) => {
+    await open(page, 'ok', '/');
+    await expect(page.locator('aside')).toBeHidden();
+  });
+});
+
+test.describe('Escritorio', () => {
+  test.use({ viewport: DESKTOP });
+
+  test('barra lateral: navega, marca la actual y muestra la pareja', async ({ page }) => {
+    await open(page, 'ok', '/');
+    const side = page.locator('aside');
+    await expect(side).toBeVisible();
+    await expect(side.getByText('Ana y Luis')).toBeVisible();
+    await expect(side.getByText(/\d+ días juntos/)).toBeVisible();
+    for (const [name, url] of [['Agenda', /\/agenda$/], ['Deseos', /\/deseos$/], ['Álbum', /\/album$/], ['Perfil', /\/perfil$/]] as const) {
+      await side.getByRole('link', { name: new RegExp(`^${name}`) }).click();
+      await expect(page).toHaveURL(url);
+      await expect(side.getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('aria-current', 'page');
+    }
+  });
+
+  test('no se ve la barra de abajo del celular', async ({ page }) => {
+    await open(page, 'ok', '/');
+    await expect(page.getByRole('link', { name: 'Crear cita' })).toBeHidden();
+  });
+
+  test('nueva cita se abre como ventana sobre la pestaña actual y se cierra con Esc', async ({ page }) => {
+    await open(page, 'ok', '/agenda');
+    await page.locator('aside').getByRole('link', { name: 'Nueva cita' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('¿Qué van a hacer?')).toBeVisible();
+    // La agenda sigue detrás, sin poder tocarse
+    await expect(page.locator('[inert] h1', { hasText: 'Agenda' })).toHaveCount(1);
+    await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toHaveCount(0); // oculta para lectores de pantalla
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/agenda$/);
+  });
+
+  test('la ventana se cierra con un clic afuera y con la X', async ({ page }) => {
+    await open(page, 'ok', '/deseos');
+    await page.getByRole('link', { name: 'Agregar deseo' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.mouse.click(10, 450);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Agregar deseo' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/deseos$/);
+  });
+
+  test('abrir una ventana por enlace directo muestra el inicio detrás y al cerrar vuelve ahí', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('crear una cita completa desde la ventana', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/');
+    await page.locator('aside').getByRole('link', { name: 'Nueva cita' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('¿Qué van a hacer?').fill('Museo Larco');
+    await pickDay(page, addDays(new Date(), 2));
+    await dialog.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(mock.writes.find((w) => w.table === 'dates')!.body).toMatchObject({ title: 'Museo Larco' });
+  });
+
+  test('recuerdo abierto desde el álbum se ve en ventana con sus fotos', async ({ page }) => {
+    await open(page, 'ok', '/album');
+    await page.getByRole('link', { name: /Concierto/ }).click();
+    await expect(page.getByRole('dialog').getByRole('img', { name: 'Foto 1 de 3' })).toBeVisible();
+  });
+
+  test('Inicio en escritorio muestra deseos y últimos recuerdos', async ({ page }) => {
+    await open(page, 'ok', '/');
+    await expect(page.getByRole('heading', { name: 'Deseos pendientes' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Últimos recuerdos' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Subir recuerdo' })).toBeVisible();
+  });
+
+  test('con el teclado se recorre el menú y el foco se ve', async ({ page }) => {
+    await open(page, 'ok', '/');
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      const f = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement;
+        const s = getComputedStyle(el);
+        return { name: (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 20), outline: s.outlineStyle !== 'none' && s.outlineWidth !== '0px' };
+      });
+      expect(f.outline, `foco visible en "${f.name}"`).toBe(true);
+      seen.push(f.name);
+    }
+    expect(seen.join(' ')).toMatch(/Nueva cita.*Inicio.*Agenda/);
+    // Enter abre lo enfocado
+    await page.locator('aside').getByRole('link', { name: /^Deseos/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/deseos$/);
+  });
+
+  test('el login se ve dividido con el panel de la marca', async ({ page }) => {
+    await open(page, 'login', '/login');
+    await expect(page.getByRole('heading', { name: /Sus citas, sus fotos/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
+  });
+});
+
+test.describe('Tablet', () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
+
+  test('barra lateral solo con íconos, pero cada uno tiene nombre', async ({ page }) => {
+    await open(page, 'ok', '/');
+    const side = page.locator('aside');
+    await expect(side).toBeVisible();
+    await expect(side.getByText('Nosotros')).toHaveClass(/sr-only/); // solo para lectores de pantalla
+    for (const name of ['Inicio', 'Agenda', 'Deseos', 'Álbum', 'Perfil']) await expect(side.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
+    await expect(side.getByRole('link', { name: 'Nueva cita' })).toBeVisible();
+  });
+});
+
+test.describe('Errores del servidor', () => {
+  test.use({ viewport: MOBILE });
+
+  test('si falla guardar una cita se muestra el error y no se pierde lo escrito', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    await page.route('**/rest/v1/dates*', (r) =>
+      r.request().method() === 'POST' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Servidor no disponible"}' }) : r.fallback(),
+    );
+    await page.getByLabel('¿Qué van a hacer?').fill('Picnic');
+    await pickDay(page, addDays(new Date(), 2));
+    await page.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page.getByRole('alert')).toContainText('Servidor no disponible');
+    await expect(page.getByLabel('¿Qué van a hacer?')).toHaveValue('Picnic');
+  });
+
+  test('si la lista de citas no carga, la app no se rompe', async ({ page }) => {
+    const { errors } = await open(page, 'ok', '/agenda');
+    await page.route('**/rest/v1/dates*', (r) => r.fulfill({ status: 500, body: '{"message":"x"}', contentType: 'application/json' }));
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Agenda' })).toBeVisible();
+    expect(errors.filter((e) => e.startsWith('pageerror'))).toEqual([]);
+  });
+});

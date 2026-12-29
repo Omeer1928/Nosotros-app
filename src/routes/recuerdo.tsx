@@ -45,6 +45,9 @@ export default function Recuerdo() {
         <div
           ref={strip}
           onScroll={(e) => setPage(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+          tabIndex={0}
+          role="region"
+          aria-label="Fotos (desliza para ver más)"
           className="flex size-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]">
           {paths.map((p, i) => (
             <img key={p} src={urls.data?.[p]} alt={`Foto ${i + 1} de ${paths.length}`} className="size-full shrink-0 snap-center object-cover" />

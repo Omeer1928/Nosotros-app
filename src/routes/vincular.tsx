@@ -6,9 +6,11 @@ import { useNavigate } from 'react-router';
 
 import { Button, Card, Field, Page, Steps } from '@/components/ui';
 import { cx } from '@/lib/cx';
+import { pairError } from '@/lib/errors';
 import { createPairCode, redeemPairCode } from '@/hooks/data';
 
 const PREFIX = 'nosotros:vincular:';
+
 const TTL = 600;
 
 export default function Vincular() {
@@ -34,7 +36,7 @@ export default function Vincular() {
         setLeft(TTL);
         setQr(await QRCode.toDataURL(PREFIX + c, { margin: 1, width: 440, color: { dark: '#1f1a1c', light: '#ffffff' } }));
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => setError(pairError(e.message)));
     return () => {
       alive = false;
     };
@@ -62,7 +64,7 @@ export default function Vincular() {
       await qc.invalidateQueries({ queryKey: ['couple'] });
       navigate('/seguridad/pin?registro=1', { replace: true });
     } catch (e) {
-      setError((e as Error).message.includes('expired') ? 'El código no es válido o ya venció' : (e as Error).message);
+      setError(pairError((e as Error).message));
     } finally {
       setTimeout(() => (busy.current = false), 1500);
     }
@@ -131,7 +133,7 @@ export default function Vincular() {
       ) : (
         <>
           <Scanner onResult={(text) => text.startsWith(PREFIX) && redeem(text)} />
-          <Field label="O escribe el código" value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="AMOR-4821" autoCapitalize="characters" />
+          <Field label="O escribe el código" value={manual} onChange={(e) => setManual(e.target.value.toUpperCase())} placeholder="AMOR-7K3QX9" autoCapitalize="characters" />
           <Button disabled={manual.trim().length < 6} onClick={() => redeem(manual)}>Vincular</Button>
         </>
       )}

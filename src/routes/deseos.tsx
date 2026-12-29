@@ -118,7 +118,7 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
             <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-ink2">
               <IconPin size={13} />
               {wish.place_lat != null && wish.place_lng != null ? (
-                <a href={`https://www.google.com/maps/search/?api=1&query=${wish.place_lat},${wish.place_lng}`} target="_blank" rel="noreferrer" className="underline">
+                <a href={`https://www.google.com/maps/search/?api=1&query=${wish.place_lat},${wish.place_lng}`} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center underline">
                   {wish.place_name}
                 </a>
               ) : (
@@ -127,7 +127,7 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
             </p>
           ) : null}
           {wish.link ? (
-            <a href={wish.link} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 truncate text-xs font-semibold text-accent-fg">
+            <a href={wish.link} target="_blank" rel="noreferrer" className="mt-0.5 flex min-h-7 w-fit max-w-full items-center gap-1 truncate text-xs font-semibold text-accent-fg">
               <IconLink size={13} /> Ver enlace
             </a>
           ) : null}
@@ -145,7 +145,7 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
       {wish.done_at ? (
         <div className="flex items-center justify-between rounded-xl bg-green-soft px-3 py-2 text-xs font-bold text-green-text">
           <span className="flex items-center gap-1.5"><IconCheck size={14} /> Lo hicieron el {fmt(wish.done_at, 'd MMM yyyy')}</span>
-          <button type="button" onClick={() => save.mutate({ id: wish.id, done_at: null })} className="underline">deshacer</button>
+          <button type="button" onClick={() => save.mutate({ id: wish.id, done_at: null })} className="inline-flex min-h-6 items-center underline">deshacer</button>
         </div>
       ) : (
         <div className="flex gap-2">
@@ -224,15 +224,17 @@ function SpecialDates() {
                 {u.kind === 'Cumpleaños' ? <IconGift size={20} /> : u.kind === 'Aniversario' ? <IconHeart size={20} /> : <IconStar size={20} />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-bold">{u.title}</p>
+                <p className="line-clamp-2 text-[15px] leading-snug font-bold break-words">{u.title}</p>
                 <p className="text-xs font-medium text-muted first-letter:uppercase">
                   {fmt(u.next, "EEEE d 'de' MMMM")}
                   {u.years ? ` · cumplen ${u.years} ${u.years === 1 ? 'año' : 'años'}` : ''}
                 </p>
+                {/* En pantallas angostas los días van debajo para no apretar el título */}
+                <span className={cx('mt-1.5 inline-block rounded-full px-2.5 py-1 text-xs font-bold min-[420px]:hidden', u.days <= 7 ? 'bg-accent text-white' : 'bg-soft text-ink')}>{daysLabel(u.days)}</span>
               </div>
-              <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', u.days <= 7 ? 'bg-accent text-white' : 'bg-soft text-ink')}>{daysLabel(u.days)}</span>
+              <span className={cx('hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-bold min-[420px]:inline', u.days <= 7 ? 'bg-accent text-white' : 'bg-soft text-ink')}>{daysLabel(u.days)}</span>
               {u.id ? (
-                <button type="button" aria-label={`Eliminar ${u.title}`} onClick={() => confirm(`¿Eliminar "${u.title}"?`) && del.mutate(u.id!)} className="text-muted">
+                <button type="button" aria-label={`Eliminar ${u.title}`} onClick={() => confirm(`¿Eliminar "${u.title}"?`) && del.mutate(u.id!)} className="-mr-1 flex size-9 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-soft">
                   <IconTrash />
                 </button>
               ) : null}

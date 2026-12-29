@@ -44,7 +44,8 @@ export function PinPad({ onComplete, error }: { onComplete: (pin: string) => voi
 
   return (
     <div className="flex flex-col items-center gap-7">
-      <div className="flex gap-[18px]" aria-live="polite" aria-label={`${pin.length} de 4 dígitos`}>
+      <div className="flex gap-[18px]">
+        <span className="sr-only" aria-live="polite">{pin.length} de 4 dígitos</span>
         {[0, 1, 2, 3].map((i) => (
           <span key={i} className={cx('size-4 rounded-full', i < pin.length ? 'bg-accent' : 'border-2 border-off')} />
         ))}
