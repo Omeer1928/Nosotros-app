@@ -33,7 +33,8 @@ end;
 $$;
 revoke all on function public.call_push from public, anon, authenticated;
 
--- Eventos: nueva propuesta, cita aceptada/cancelada, nuevo recuerdo
+-- Eventos: propuesta, reprogramada, aceptada/cancelada, recuerdo, deseo y comentario.
+-- "actor" es quien hizo el cambio: el aviso va siempre a la otra persona.
 create or replace function public.notify_change()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -43,6 +44,7 @@ begin
     'type', 'event',
     'table', tg_table_name,
     'op', tg_op,
+    'actor', auth.uid(),
     'record', to_jsonb(new),
     'old_record', case when tg_op = 'UPDATE' then to_jsonb(old) end
   ));
@@ -55,6 +57,8 @@ create trigger dates_notify after insert or update of status, starts_at on publi
 create trigger memories_notify after insert on public.memories
   for each row execute function public.notify_change();
 create trigger wishes_notify after insert on public.wishes
+  for each row execute function public.notify_change();
+create trigger memory_comments_notify after insert on public.memory_comments
   for each row execute function public.notify_change();
 
 -- (El reinicio de recordatorios al cambiar la hora está en 20261221000060_multi_reminders.sql)

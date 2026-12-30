@@ -38,6 +38,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'memories' }, () => qc.invalidateQueries({ queryKey: ['memories'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'wishes' }, () => qc.invalidateQueries({ queryKey: ['wishes'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'special_dates' }, () => qc.invalidateQueries({ queryKey: ['special'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'memory_comments' }, () => qc.invalidateQueries({ queryKey: ['memory'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'memory_media' }, () => {
+        qc.invalidateQueries({ queryKey: ['memories'] });
+        qc.invalidateQueries({ queryKey: ['memory'] });
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(ch);

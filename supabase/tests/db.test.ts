@@ -38,7 +38,7 @@ const fails = async (p: Promise<unknown>) => {
   return failed;
 };
 const one = async (uid: string, sql: string, params: unknown[] = []) => (await as(uid, sql, params))[0] as Record<string, unknown>;
-const calls = async () => (await db.query<{ body: { type: string; table?: string; op?: string } }>('select body from net.calls order by n')).rows.map((r) => r.body);
+const calls = async () => (await db.query<{ body: { type: string; table?: string; op?: string; actor?: string } }>('select body from net.calls order by n')).rows.map((r) => r.body);
 
 beforeAll(async () => {
   db = new PGlite();
@@ -379,6 +379,21 @@ describe('Notificaciones push', () => {
     const r = (await db.query<{ url: string; headers: Record<string, string> }>(`select url, headers from net.calls limit 1`)).rows[0];
     expect(r.url).toBe('https://x.supabase.co/functions/v1/push');
     expect(r.headers['x-push-secret']).toBe('s3cret');
+  });
+  it('cada aviso dice quién hizo el cambio (para avisarle a la otra persona)', async () => {
+    const r = (await db.query<{ body: { actor: string; table: string } }>(`select body from net.calls where body->>'type' = 'event' order by n desc limit 1`)).rows[0];
+    expect(r.body.actor).toMatch(/^[0-9a-f-]{36}$/);
+  });
+  it('un comentario nuevo también avisa', async () => {
+    const m = await one(A, `insert into memories (couple_id, created_by, title) values ('${CID}', '${A}', 'Con aviso') returning id`);
+    await db.exec('truncate net.calls');
+    await as(B, `insert into memory_comments (memory_id, couple_id, author_id, body) values ($1, '${CID}', '${B}', 'Hola')`, [m.id]);
+    const [c] = await calls();
+    expect(c).toMatchObject({ table: 'memory_comments', op: 'INSERT', actor: B });
+  });
+  it('comentarios y fotos van en tiempo real', async () => {
+    const r = await db.query<{ tablename: string }>(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`);
+    expect(r.rows.map((x) => x.tablename)).toEqual(['couples', 'dates', 'memories', 'memory_comments', 'memory_media', 'special_dates', 'wishes']);
   });
   it('la app no puede llamar a la función de avisos directamente', async () => {
     expect(await fails(as(A, `select call_push('{}'::jsonb)`))).toBe(true);

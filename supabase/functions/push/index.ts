@@ -4,6 +4,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@4';
 
+import { eventMessage, offsetLabel, type Message, type Row } from './messages.ts';
+
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 webpush.setVapidDetails(
@@ -12,8 +14,6 @@ webpush.setVapidDetails(
   Deno.env.get('VAPID_PRIVATE_KEY')!,
 );
 
-type Row = Record<string, unknown>;
-type Message = { title: string; body: string; url: string; tag?: string };
 
 async function sendTo(userIds: (string | null)[], msg: Message) {
   const ids = userIds.filter(Boolean) as string[];
@@ -43,36 +43,27 @@ async function members(coupleId: string) {
   return data as { user_a: string; user_b: string | null } | null;
 }
 
-async function handleEvent(table: string, op: string, record: Row, old: Row | null) {
-  const couple = await members(record.couple_id as string);
-  if (!couple) return 0;
-  const actor = record.created_by as string;
-  const partner = couple.user_a === actor ? couple.user_b : couple.user_a;
-  const title = String(record.title);
-
-  if (table === 'dates' && op === 'INSERT' && record.status === 'proposed') {
-    return sendTo([partner], { title: 'Nueva propuesta de cita', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
-  }
-  // Reprogramada: cambió el día/hora (contrapropuesta o edición de una cita aceptada)
-  if (table === 'dates' && op === 'UPDATE' && record.status === 'proposed' && old?.starts_at !== record.starts_at) {
-    return sendTo([partner], { title: 'Cita reprogramada', body: `${title} · toca para responder`, url: '/', tag: `date-${record.id}` });
-  }
-  if (table === 'dates' && op === 'UPDATE' && old?.status !== record.status) {
-    // Quien acepta o cancela es la pareja: se avisa a quien la propuso
-    if (record.status === 'accepted') return sendTo([actor], { title: 'Cita aceptada', body: `${title} ya está en la agenda`, url: '/agenda', tag: `date-${record.id}` });
-    if (record.status === 'cancelled') return sendTo([actor], { title: 'Cita cancelada', body: title, url: '/agenda', tag: `date-${record.id}` });
-  }
-  if (table === 'wishes' && op === 'INSERT') {
-    return sendTo([partner], { title: 'Nuevo deseo en la lista', body: `${title} · ${record.category}`, url: '/deseos' });
-  }
-  if (table === 'memories' && op === 'INSERT') {
-    return sendTo([partner], { title: 'Nuevo recuerdo', body: title, url: `/recuerdo/${record.id}` });
-  }
-  return 0;
+/** Nombre corto para los avisos: apodo o primer nombre. */
+async function nameOf(userId: string | null) {
+  if (!userId) return 'Tu pareja';
+  const { data } = await supabase.from('profiles').select('full_name, nickname').eq('id', userId).single();
+  return (data?.nickname || String(data?.full_name ?? '').trim().split(' ')[0] || 'Tu pareja') as string;
 }
 
-const offsetLabel = (min: number) =>
-  min === 0 ? '¡Es ahora!' : min < 60 ? `En ${min} min` : min < 1440 ? `En ${min / 60} h` : min === 1440 ? 'Mañana' : `En ${Math.round(min / 1440)} días`;
+async function handleEvent(table: string, op: string, record: Row, old: Row | null, actorId: string | null) {
+  const couple = await members(record.couple_id as string);
+  if (!couple?.user_b) return 0;
+  // Quien hizo el cambio (viene del trigger); si no llega, quien creó la fila
+  const actor = actorId ?? ((record.created_by ?? record.author_id) as string);
+  const other = couple.user_a === actor ? couple.user_b : couple.user_a;
+  let memoryTitle: string | undefined;
+  if (table === 'memory_comments') {
+    const { data } = await supabase.from('memories').select('title').eq('id', record.memory_id).single();
+    memoryTitle = data?.title;
+  }
+  const msg = eventMessage(table, op, record, old, await nameOf(actor), memoryTitle);
+  return msg ? sendTo([other], msg) : 0;
+}
 
 /** Envía los recordatorios que ya tocan (una cita puede tener varios: 1 día antes, 1 h antes…). */
 async function handleReminders() {
@@ -109,6 +100,8 @@ async function handleReminders() {
 /** Fechas importantes (cumpleaños, aniversarios…): aviso X días antes y el mismo día, cada año. */
 async function handleSpecialDates() {
   const lima = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Lima' }));
+  // No despertar a nadie: los avisos de fechas importantes salen desde las 8 a. m. (hora de Lima)
+  if (lima.getHours() < 8) return 0;
   const today = new Date(lima.getFullYear(), lima.getMonth(), lima.getDate());
   const { data: rows } = await supabase.from('special_dates').select('*');
   let sent = 0;
@@ -140,6 +133,6 @@ Deno.serve(async (req) => {
   const body = await req.json();
   const sent = body.type === 'reminders'
     ? (await handleReminders()) + (await handleSpecialDates())
-    : await handleEvent(body.table, body.op, body.record, body.old_record);
+    : await handleEvent(body.table, body.op, body.record, body.old_record, body.actor ?? null);
   return Response.json({ sent });
 });

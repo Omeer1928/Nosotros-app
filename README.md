@@ -56,26 +56,38 @@ npm run dev                    # http://localhost:5173
 4. **Authentication → URL Configuration**: Site URL = la URL de Vercel (o `http://localhost:5173` mientras pruebas) y en Redirect URLs agrega `http://localhost:5173/**` y la de Vercel.
 5. **Project Settings → API Keys**: copia la URL y la *publishable key* a `.env.local`.
 
-### Notificaciones push (opcional, cuando ya esté publicada)
+### Comentarios y fotos en tiempo real
+
+Ejecuta `supabase/migrations/20261230000000_realtime_comments.sql` (una línea; se puede correr en cualquier momento).
+
+### Notificaciones push (con la app ya publicada en Vercel)
+
+En la terminal del proyecto (PowerShell):
 
 ```bash
-npx web-push generate-vapid-keys           # genera la llave pública y la privada
+npx web-push generate-vapid-keys                                          # llave pública y privada
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"   # PUSH_SECRET
+npx supabase login
+npx supabase link --project-ref <tu-ref>
+npx supabase secrets set PUSH_SECRET=<secreto> VAPID_PUBLIC_KEY=<pública> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:tu@correo.com
+npx supabase functions deploy push --no-verify-jwt --use-api
 ```
 
-1. Pon la llave **pública** en `VITE_VAPID_PUBLIC_KEY` (`.env.local` y Vercel).
-2. Despliega la función y sus secretos:
-   ```bash
-   npx supabase functions deploy push --no-verify-jwt
-   npx supabase secrets set PUSH_SECRET=<secreto-largo> VAPID_PUBLIC_KEY=<pública> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:tu@correo.com
-   ```
-3. En el SQL Editor guarda los secretos en Vault y ejecuta la segunda migración:
-   ```sql
-   select vault.create_secret('https://<tu-ref>.supabase.co', 'project_url');
-   select vault.create_secret('<el mismo PUSH_SECRET>', 'push_secret');
-   ```
-   Luego ejecuta `supabase/migrations/20261221000100_notifications.sql`.
+En el SQL Editor:
 
-Con eso: la pareja recibe aviso al proponer/aceptar citas y al subir recuerdos, y ambos reciben el **recordatorio** antes de cada cita (pg_cron revisa cada 5 minutos).
+```sql
+select vault.create_secret('https://<tu-ref>.supabase.co', 'project_url');
+select vault.create_secret('<el mismo PUSH_SECRET>', 'push_secret');
+```
+
+y luego ejecuta `supabase/migrations/20261221000100_notifications.sql`.
+
+En Vercel agrega `VITE_VAPID_PUBLIC_KEY=<pública>` y vuelve a desplegar. En la app: Perfil → Notificaciones.
+En iPhone solo funcionan con la app agregada a la pantalla de inicio (iOS 16.4 o más nuevo).
+
+Avisos: propuesta, reprogramada, aceptada, cancelada, recuerdo, comentario y deseo nuevos (siempre a la otra persona,
+con el nombre de quien lo hizo); recordatorios antes de cada cita (revisión cada 5 minutos) y fechas importantes
+(desde las 8 a. m., hora de Lima).
 
 ## Pruebas
 
