@@ -17,6 +17,9 @@ import Agenda from '@/routes/agenda';
 import Album from '@/routes/album';
 import Deseos from '@/routes/deseos';
 import Inicio from '@/routes/inicio';
+import Cita from '@/routes/cita';
+import Deseo from '@/routes/deseo';
+import EditarRecuerdo from '@/routes/editar-recuerdo';
 import Login from '@/routes/login';
 import NuevaClave from '@/routes/nueva-clave';
 import NuevaCita from '@/routes/nueva-cita';
@@ -129,7 +132,10 @@ const router = createBrowserRouter([
               { path: '/cita/:id/editar', element: <NuevaCita mode="edit" />, handle: { modal: 'xl' } satisfies ModalHandle },
               { path: '/recuerdo/nuevo', element: <NuevoRecuerdo />, handle: { modal: 'md' } satisfies ModalHandle },
               { path: '/deseos/nuevo', element: <NuevoDeseo />, handle: { modal: 'md' } satisfies ModalHandle },
+              { path: '/deseos/:id', element: <Deseo />, handle: { modal: 'md' } satisfies ModalHandle },
+              { path: '/cita/:id', element: <Cita />, handle: { modal: 'md' } satisfies ModalHandle },
               { path: '/recuerdo/:id', element: <Recuerdo />, handle: { modal: 'lg' } satisfies ModalHandle },
+              { path: '/recuerdo/:id/editar', element: <EditarRecuerdo />, handle: { modal: 'md' } satisfies ModalHandle },
             ],
           },
         ],

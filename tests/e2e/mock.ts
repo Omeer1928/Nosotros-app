@@ -258,8 +258,10 @@ export class MockBackend {
       }
       if (method === 'DELETE') {
         this.writes.push({ method, table, body: url.search });
+        const removed = rows.filter(match);
         this.db[table] = rows.filter((r) => !match(r));
-        return route.fulfill({ status: 204 });
+        // Con ?select=… PostgREST devuelve las filas borradas
+        return select ? json(removed) : route.fulfill({ status: 204 });
       }
     }
 

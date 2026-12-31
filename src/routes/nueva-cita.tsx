@@ -12,19 +12,12 @@ import { useCreateDate, useDate, useRescheduleDate, useSaveWish, useSetDateStatu
 import type { CoupleDate } from '@/lib/database.types';
 import { firstName, fmt, toIso } from '@/lib/dates';
 import { clearDraft, useDraftState } from '@/lib/draft';
+import { REMINDERS } from '@/lib/reminders';
 
 // El mapa (Leaflet) se descarga solo cuando se abre
 const LocationPicker = lazy(() => import('@/components/location-picker'));
 
 const CATEGORIES = ['Cena', 'Cine', 'Viaje', 'En casa', 'Aventura', 'Otro'];
-const REMINDERS = [
-  { label: '1 semana antes', min: 10080 },
-  { label: '1 día antes', min: 1440 },
-  { label: '3 h antes', min: 180 },
-  { label: '1 h antes', min: 60 },
-  { label: '30 min antes', min: 30 },
-  { label: 'A la hora', min: 0 },
-];
 const QUICK_TIMES = ['12:00', '13:00', '19:00', '20:00', '21:00'];
 
 type Mode = 'new' | 'counter' | 'edit';

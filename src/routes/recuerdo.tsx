@@ -3,11 +3,11 @@ import { es } from 'date-fns/locale';
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import { IconBack, IconCalendar, IconHeart, IconSend } from '@/components/icons';
+import { IconBack, IconCalendar, IconEdit, IconHeart, IconSend, IconTrash } from '@/components/icons';
 import { Avatar, Card, Spinner } from '@/components/ui';
 import { cx } from '@/lib/cx';
 import { useApp } from '@/hooks/app';
-import { useAddComment, useDate, useMemory, useSignedUrls, useToggleFavorite } from '@/hooks/data';
+import { useAddComment, useDate, useDeleteMemory, useMemory, useSignedUrls, useToggleFavorite } from '@/hooks/data';
 import { firstName, fmt } from '@/lib/dates';
 import { MEMORIES_BUCKET } from '@/lib/supabase';
 
@@ -20,6 +20,7 @@ export default function Recuerdo() {
   const q = useMemory(id);
   const fav = useToggleFavorite();
   const addComment = useAddComment();
+  const del = useDeleteMemory();
   const [comment, setComment] = useState('');
   const [page, setPage] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
@@ -38,6 +39,12 @@ export default function Recuerdo() {
   };
 
   const circle = 'flex size-11 items-center justify-center rounded-full bg-surface/95 backdrop-blur';
+  const mine = memory.created_by === userId;
+  const remove = () => {
+    const n = memory.memory_media.length;
+    if (!confirm(`¿Eliminar "${memory.title}"${n ? ` y sus ${n} ${n === 1 ? 'foto' : 'fotos'}` : ''}? No se puede deshacer.`)) return;
+    del.mutate(memory, { onSuccess: () => navigate('/album', { replace: true }), onError: (e) => alert(e.message) });
+  };
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col md:min-h-0 md:px-4">
@@ -58,9 +65,22 @@ export default function Recuerdo() {
           <button type="button" aria-label="Volver" onClick={() => (history.length > 1 ? navigate(-1) : navigate('/album'))} className={circle}>
             <IconBack />
           </button>
-          <button type="button" aria-label={memory.is_favorite ? 'Quitar de favoritos' : 'Marcar como favorito'} onClick={() => fav.mutate({ id: memory.id, value: !memory.is_favorite })} className={cx(circle, 'text-accent')}>
-            <IconHeart filled={memory.is_favorite} />
-          </button>
+          <div className="flex gap-2">
+            {/* Editar y eliminar: solo quien creó el recuerdo */}
+            {mine ? (
+              <>
+                <button type="button" aria-label="Editar recuerdo" onClick={() => navigate(`/recuerdo/${memory.id}/editar`)} className={circle}>
+                  <IconEdit size={20} />
+                </button>
+                <button type="button" aria-label="Eliminar recuerdo" onClick={remove} disabled={del.isPending} className={cx(circle, 'text-red-text')}>
+                  <IconTrash size={19} />
+                </button>
+              </>
+            ) : null}
+            <button type="button" aria-label={memory.is_favorite ? 'Quitar de favoritos' : 'Marcar como favorito'} onClick={() => fav.mutate({ id: memory.id, value: !memory.is_favorite })} className={cx(circle, 'text-accent')}>
+              <IconHeart filled={memory.is_favorite} />
+            </button>
+          </div>
         </div>
         {paths.length > 1 ? (
           <span className="absolute right-4 bottom-9 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white md:bottom-4">

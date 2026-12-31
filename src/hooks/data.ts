@@ -254,6 +254,72 @@ export function useCreateMemory() {
   });
 }
 
+/**
+ * Editar un recuerdo (solo quien lo creó): datos, fotos que se quitan y fotos nuevas.
+ * Las fotos que quedan conservan su orden; las nuevas van al final.
+ */
+export function useUpdateMemory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: {
+      id: string;
+      couple_id: string;
+      title: string;
+      description: string | null;
+      memory_date: string;
+      place_name: string | null;
+      tags: string[];
+      date_id: string | null;
+      keep: string[];
+      remove: string[];
+      photos: File[];
+      onProgress?: (done: number, total: number) => void;
+    }) => {
+      const { id, couple_id, keep, remove, photos, onProgress, ...row } = m;
+      const updated = must(await supabase.from('memories').update(row).eq('id', id).select('id'));
+      if (!updated.length) throw new Error('Solo quien creó el recuerdo puede modificarlo.');
+      if (remove.length) {
+        must(await supabase.from('memory_media').delete().eq('memory_id', id).in('path', remove));
+        await supabase.storage.from(MEMORIES_BUCKET).remove(remove); // si falla, solo queda el archivo huérfano
+      }
+      // Reordenar las que quedan (0, 1, 2…) y agregar las nuevas después
+      for (const [position, path] of keep.entries()) {
+        must(await supabase.from('memory_media').update({ position }).eq('memory_id', id).eq('path', path));
+      }
+      const added: string[] = [];
+      for (const [i, file] of photos.entries()) {
+        const path = `${couple_id}/${id}/${Date.now()}-${i}.jpg`;
+        must(await supabase.storage.from(MEMORIES_BUCKET).upload(path, await compress(file, 1600), { contentType: 'image/jpeg' }));
+        added.push(path);
+        onProgress?.(i + 1, photos.length);
+      }
+      if (added.length) {
+        must(await supabase.from('memory_media').insert(added.map((path, i) => ({ memory_id: id, couple_id, path, position: keep.length + i }))));
+      }
+      return { id };
+    },
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['memories'] });
+      qc.invalidateQueries({ queryKey: ['memory', v.id] });
+    },
+  });
+}
+
+/** Eliminar un recuerdo con sus fotos y comentarios (solo quien lo creó). */
+export function useDeleteMemory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: MemoryWithMedia) => {
+      const paths = m.memory_media.map((x) => x.path);
+      // Primero los archivos: después de borrar el recuerdo ya no se podrían borrar
+      if (paths.length) await supabase.storage.from(MEMORIES_BUCKET).remove(paths);
+      const gone = must(await supabase.from('memories').delete().eq('id', m.id).select('id'));
+      if (!gone.length) throw new Error('Solo quien creó el recuerdo puede eliminarlo.');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['memories'] }),
+  });
+}
+
 export function useToggleFavorite() {
   const qc = useQueryClient();
   return useMutation({

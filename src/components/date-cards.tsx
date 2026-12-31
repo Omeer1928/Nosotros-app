@@ -19,7 +19,7 @@ export function ProposalCard({ date, from }: { date: CoupleDate; from: Profile |
         <Avatar name={from?.full_name} tone="plum" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold text-plum-fg">{date.rescheduled_at ? `${name} reprogramó la cita` : `${name} te propone una cita`}</p>
-          <p className="mt-0.5 truncate text-[15px] font-bold">{date.title}</p>
+          <Link to={`/cita/${date.id}`} className="mt-0.5 block min-h-6 truncate text-[15px] font-bold underline-offset-2 hover:underline">{date.title}</Link>
           <p className="text-xs font-medium text-muted first-letter:uppercase">
             {fmt(date.starts_at, "EEE d MMM · h:mm a")}
             {date.place_name ? ` · ${date.place_name}` : ''}
@@ -53,7 +53,7 @@ export function ProposalCard({ date, from }: { date: CoupleDate; from: Profile |
   );
 }
 
-/** Fila de cita en la agenda. Las citas propias se pueden tocar para modificarlas. */
+/** Fila de cita en la agenda. Al tocarla se abre el detalle (y desde ahí se acepta, modifica o cancela). */
 export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | null }) {
   const proposed = date.status === 'proposed';
   const mine = date.created_by === userId;
@@ -67,8 +67,8 @@ export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | 
 
   const body = (
     <div className="relative flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-surface px-3.5 py-3 shadow-card dark:shadow-none">
-      {/* Toda la tarjeta abre "Modificar" (sin anidar enlaces: "Cómo llegar" queda encima) */}
-      {mine ? <Link to={`/cita/${date.id}/editar`} className="absolute inset-0 rounded-2xl" aria-label={`Modificar ${date.title}`} /> : null}
+      {/* Toda la tarjeta abre el detalle (sin anidar enlaces: "Cómo llegar" queda encima) */}
+      <Link to={`/cita/${date.id}`} className="absolute inset-0 rounded-2xl" aria-label={`Ver cita ${date.title}`} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-bold">{date.title}</p>
         <p className="mt-0.5 truncate text-xs font-medium text-muted">
@@ -86,7 +86,7 @@ export function DateRow({ date, userId }: { date: CoupleDate; userId?: string | 
               <IconPin size={13} /> Cómo llegar
             </a>
           ) : null}
-          {mine ? <span className="text-xs font-semibold text-muted">Modificar ›</span> : null}
+          <span className="text-xs font-semibold text-muted">Ver detalle ›</span>
         </div>
       </div>
       <span className={cx('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold', badge.cls)}>

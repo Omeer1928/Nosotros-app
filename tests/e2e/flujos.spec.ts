@@ -5,7 +5,7 @@ import { es } from 'date-fns/locale';
 import { expect, test, type Page } from '@playwright/test';
 
 import { open } from './helpers';
-import { A } from './mock';
+import { A, B } from './mock';
 
 const MOBILE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
@@ -280,18 +280,70 @@ test.describe('Citas', () => {
     await expect(page.getByRole('heading', { name: 'Próximas' })).toBeVisible();
   });
 
-  test('agenda: las citas propias abren "Modificar" y "Cómo llegar" va a Google Maps', async ({ page }) => {
+  test('agenda: cada cita abre su detalle y "Cómo llegar" va a Google Maps', async ({ page }) => {
     await open(page, 'ok', '/agenda');
-    const maps = page.getByRole('link', { name: 'Cómo llegar' });
+    const maps = page.getByRole('link', { name: 'Cómo llegar' }).first();
     await expect(maps).toHaveAttribute('href', /google\.com\/maps.*-12\.1491/);
     await expect(maps).toHaveAttribute('target', '_blank');
-    await page.getByRole('link', { name: 'Modificar Cena en Barranco' }).click();
+    await page.getByRole('link', { name: 'Ver cita Cena en Barranco' }).click();
+    await expect(page).toHaveURL(/\/cita\/d2$/);
+    await expect(page.getByRole('heading', { name: 'Cena en Barranco' })).toBeVisible();
+    await expect(page.getByText('La propusiste tú')).toBeVisible();
+    await expect(page.getByText('1 día antes · 1 h antes')).toBeVisible();
+    await page.getByRole('link', { name: 'Modificar' }).click();
     await expect(page).toHaveURL(/\/cita\/d2\/editar$/);
   });
 
-  test('agenda: las citas de la pareja no se pueden modificar', async ({ page }) => {
-    await open(page, 'ok', '/agenda');
-    await expect(page.getByRole('link', { name: 'Modificar Navidad con la familia' })).toHaveCount(0);
+  test('detalle de una propuesta de la pareja: se acepta desde ahí y no se puede modificar', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/agenda');
+    await page.getByRole('link', { name: 'Ver cita Navidad con la familia' }).click();
+    await expect(page).toHaveURL(/\/cita\/d3$/);
+    await expect(page.getByText('Reprogramada', { exact: true })).toBeVisible();
+    await expect(page.getByText('La propuso Luis')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Modificar' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Aceptar' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.method === 'PATCH')?.body).toEqual({ status: 'accepted' });
+  });
+
+  test('detalle: "Otra fecha" y "Rechazar" desde una propuesta', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/cita/d3');
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Rechazar' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.method === 'PATCH')?.body).toEqual({ status: 'cancelled' });
+    await expect(page).toHaveURL(/\/agenda$/);
+  });
+
+  test('detalle de cita propia aceptada: cancelar pide confirmación', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/cita/d2');
+    await expect(page.getByText('Aceptada', { exact: true })).toBeVisible();
+    page.once('dialog', (d) => d.dismiss());
+    await page.getByRole('button', { name: 'Cancelar cita' }).click();
+    await page.waitForTimeout(300);
+    expect(mock.writes).toEqual([]);
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Cancelar cita' }).click();
+    await expect.poll(() => mock.writes.find((w) => w.method === 'PATCH')?.body).toEqual({ status: 'cancelled' });
+  });
+
+  test('detalle de una cita aceptada de la pareja: solo se puede cancelar', async ({ page }) => {
+    await open(page, 'ok', '/cita/d1', { seed: (db) => void (db.dates = db.dates.map((d) => (d.id === 'd1' ? { ...d, created_by: B } : d))) });
+    await expect(page.getByRole('link', { name: 'Modificar' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cancelar cita' })).toBeVisible();
+    await expect(page.getByText('Solo Luis puede cambiar el día, la hora o el lugar.')).toBeVisible();
+  });
+
+  test('una cita que ya pasó ofrece guardar un recuerdo vinculado a ella', async ({ page }) => {
+    const yesterday = new Date(Date.now() - 24 * 3600_000).toISOString();
+    await open(page, 'ok', '/cita/d2', { seed: (db) => void (db.dates = db.dates.map((d) => (d.id === 'd2' ? { ...d, starts_at: yesterday } : d))) });
+    await expect(page.getByText('Ya pasó')).toBeVisible();
+    await page.getByRole('link', { name: 'Guardar un recuerdo de esta cita' }).click();
+    await expect(page).toHaveURL(/\/recuerdo\/nuevo\?cita=d2$/);
+    await expect(page.getByRole('button', { name: /Cena en Barranco/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('una cita que no existe muestra un aviso', async ({ page }) => {
+    await open(page, 'ok', '/cita/no-existe');
+    await expect(page.getByText('Esta cita ya no existe')).toBeVisible();
   });
 });
 
@@ -307,6 +359,36 @@ test.describe('Deseos y fechas importantes', () => {
     await page.getByRole('button', { name: 'Todos · 4' }).click();
     await page.getByRole('switch', { name: 'Ver deseos cumplidos' }).click();
     await expect(page.getByText('Clase de cerámica')).toBeVisible();
+  });
+
+  test('detalle de un deseo: datos completos, marcar hecho y eliminar', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos');
+    await page.getByRole('link', { name: 'Ver deseo Probar el ramen de Barranco' }).click();
+    await expect(page).toHaveURL(/\/deseos\/w1$/);
+    await expect(page.getByRole('heading', { name: 'Probar el ramen de Barranco' })).toBeVisible();
+    await expect(page.getByText(/lo agregó Luis/)).toBeVisible();
+    await expect(page.getByText('Pedir el tonkotsu picante')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ver en el mapa ›' })).toHaveAttribute('href', /google\.com\/maps/);
+    await expect(page.getByRole('link', { name: 'https://instagram.com' })).toBeVisible();
+    await page.getByRole('button', { name: /Lo hicimos/ }).click();
+    await expect.poll(() => (mock.writes.find((w) => w.method === 'PATCH')?.body as Record<string, unknown>)?.done_at).toBeTruthy();
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Eliminar de la lista' }).click();
+    await expect(page).toHaveURL(/\/deseos$/);
+    expect(mock.writes.some((w) => w.method === 'DELETE' && w.table === 'wishes')).toBe(true);
+  });
+
+  test('un deseo agendado muestra su cita y lleva a ella', async ({ page }) => {
+    await open(page, 'ok', '/deseos/w3');
+    await page.getByRole('link', { name: /Agendado: Cena en Barranco/ }).click();
+    await expect(page).toHaveURL(/\/cita\/d2$/);
+  });
+
+  test('los botones de la tarjeta de deseo siguen funcionando sin abrir el detalle', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos');
+    await page.getByRole('button', { name: /Lo hicimos/ }).first().click();
+    await expect.poll(() => mock.writes.length).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/deseos$/);
   });
 
   test('agregar un deseo', async ({ page }) => {
@@ -437,6 +519,43 @@ test.describe('Álbum y recuerdos', () => {
     await page.reload();
     await expect(page.getByLabel('Título')).toHaveValue('Playa');
     await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(1);
+  });
+
+  test('editar un recuerdo propio: cambia datos, quita una foto y vuelve al detalle', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/recuerdo/m1');
+    await page.getByRole('button', { name: 'Editar recuerdo' }).click();
+    await expect(page).toHaveURL(/\/recuerdo\/m1\/editar$/);
+    await expect(page.getByLabel('Título')).toHaveValue('Picnic en el Malecón');
+    await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(3);
+    await page.getByLabel('Título').fill('Picnic al atardecer');
+    await page.getByRole('button', { name: 'Quitar foto 2' }).click();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page).toHaveURL(/\/recuerdo\/m1$/);
+    expect(mock.writes.find((w) => w.table === 'memories' && w.method === 'PATCH')!.body).toMatchObject({ title: 'Picnic al atardecer' });
+    expect(mock.writes.some((w) => w.table === 'memory_media' && w.method === 'DELETE')).toBe(true);
+    await expect(page.getByRole('img', { name: 'Foto 1 de 2' })).toBeVisible();
+  });
+
+  test('eliminar un recuerdo propio pide confirmación y vuelve al álbum', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/recuerdo/m1');
+    page.once('dialog', (d) => d.dismiss());
+    await page.getByRole('button', { name: 'Eliminar recuerdo' }).click();
+    await page.waitForTimeout(300);
+    expect(mock.writes.filter((w) => w.method === 'DELETE')).toEqual([]);
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Eliminar recuerdo' }).click();
+    await expect(page).toHaveURL(/\/album$/);
+    expect(mock.writes.some((w) => w.table === 'memories' && w.method === 'DELETE')).toBe(true);
+    await expect(page.getByText('Picnic en el Malecón')).toHaveCount(0);
+  });
+
+  test('un recuerdo de la pareja no se puede editar ni eliminar (sí marcar favorito)', async ({ page }) => {
+    await open(page, 'ok', '/recuerdo/m2', { seed: (db) => void (db.memories = db.memories.map((m) => (m.id === 'm2' ? { ...m, created_by: B } : m))) });
+    await expect(page.getByRole('button', { name: 'Marcar como favorito' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Editar recuerdo' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Eliminar recuerdo' })).toHaveCount(0);
+    await page.goto('/recuerdo/m2/editar');
+    await expect(page).toHaveURL(/\/recuerdo\/m2$/);
   });
 
   test('subir un recuerdo con fotos', async ({ page }) => {

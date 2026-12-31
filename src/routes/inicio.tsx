@@ -119,7 +119,7 @@ export default function Inicio() {
           <Link to="/agenda" className="-my-1 py-1.5 text-[13px] font-semibold text-accent-fg">Ver todo</Link>
         </div>
         {next ? (
-          <Link to="/agenda" className="flex items-center gap-3.5 rounded-[22px] bg-inverse p-[18px] text-white xl:flex-1 xl:rounded-[26px] xl:p-6">
+          <Link to={`/cita/${next.id}`} className="flex items-center gap-3.5 rounded-[22px] bg-inverse p-[18px] text-white xl:flex-1 xl:rounded-[26px] xl:p-6">
             <div className="flex h-16 w-[58px] shrink-0 flex-col items-center justify-center rounded-2xl bg-white/10">
               <span className="text-[11px] font-semibold uppercase opacity-80">{fmt(next.starts_at, 'EEE')}</span>
               <span className="text-2xl leading-tight font-extrabold">{fmt(next.starts_at, 'd')}</span>
@@ -183,7 +183,7 @@ export default function Inicio() {
               {openWishes.slice(0, 3).map((w) => {
                 const c = catOf(w.category);
                 return (
-                  <Link key={w.id} to="/deseos" className="flex flex-col gap-2 rounded-2xl border border-line p-3.5 hover:bg-soft">
+                  <Link key={w.id} to={`/deseos/${w.id}`} className="flex flex-col gap-2 rounded-2xl border border-line p-3.5 hover:bg-soft">
                     <span className={`flex size-9 items-center justify-center rounded-xl ${c.tone}`}><c.Icon size={18} /></span>
                     <p className="truncate text-sm font-bold">{w.title}</p>
                     <p className="truncate text-xs text-muted">{w.category}</p>

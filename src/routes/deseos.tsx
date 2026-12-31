@@ -105,7 +105,9 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
   }
 
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="relative flex flex-col gap-3">
+      {/* Toda la tarjeta abre el detalle; los botones y enlaces quedan encima */}
+      <Link to={`/deseos/${wish.id}`} className="absolute inset-0 rounded-[inherit]" aria-label={`Ver deseo ${wish.title}`} />
       <div className="flex items-start gap-3">
         <span className={cx('flex size-11 shrink-0 items-center justify-center rounded-2xl', tone)}>
           <Icon size={20} />
@@ -119,7 +121,7 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
             <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-ink2">
               <IconPin size={13} />
               {wish.place_lat != null && wish.place_lng != null ? (
-                <a href={`https://www.google.com/maps/search/?api=1&query=${wish.place_lat},${wish.place_lng}`} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center underline">
+                <a href={`https://www.google.com/maps/search/?api=1&query=${wish.place_lat},${wish.place_lng}`} target="_blank" rel="noreferrer" className="relative z-10 inline-flex min-h-6 items-center underline">
                   {wish.place_name}
                 </a>
               ) : (
@@ -128,7 +130,7 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
             </p>
           ) : null}
           {wish.link ? (
-            <a href={wish.link} target="_blank" rel="noreferrer" className="mt-0.5 flex min-h-7 w-fit max-w-full items-center gap-1 truncate text-xs font-semibold text-accent-fg">
+            <a href={wish.link} target="_blank" rel="noreferrer" className="relative z-10 mt-0.5 flex min-h-7 w-fit max-w-full items-center gap-1 truncate text-xs font-semibold text-accent-fg">
               <IconLink size={13} /> Ver enlace
             </a>
           ) : null}
@@ -138,20 +140,20 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
           type="button"
           aria-label={`Eliminar ${wish.title}`}
           onClick={() => confirm(`¿Eliminar "${wish.title}" de la lista?`) && del.mutate(wish.id)}
-          className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted">
+          className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full text-muted">
           <IconTrash />
         </button>
       </div>
 
       {wish.done_at ? (
-        <div className="flex items-center justify-between rounded-xl bg-green-soft px-3 py-2 text-xs font-bold text-green-text">
+        <div className="relative z-10 flex items-center justify-between rounded-xl bg-green-soft px-3 py-2 text-xs font-bold text-green-text">
           <span className="flex items-center gap-1.5"><IconCheck size={14} /> Lo hicieron el {fmt(wish.done_at, 'd MMM yyyy')}</span>
           <button type="button" onClick={() => save.mutate({ id: wish.id, done_at: null })} className="inline-flex min-h-6 items-center underline">deshacer</button>
         </div>
       ) : (
-        <div className="flex gap-2">
+        <div className="relative z-10 flex gap-2">
           {wish.date_id ? (
-            <Link to="/agenda" className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-soft text-[13px] font-bold">
+            <Link to={`/cita/${wish.date_id}`} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-soft text-[13px] font-bold">
               <IconCalendar size={15} /> Agendado
             </Link>
           ) : (

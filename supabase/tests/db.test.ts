@@ -306,6 +306,35 @@ describe('Recuerdos, fotos y comentarios', () => {
     await as(B, `update memories set is_favorite = true where id = '${MID}'`);
     expect(await one(A, `select is_favorite f from memories`)).toEqual({ f: true });
   });
+  it('la pareja NO puede editar el título, la descripción ni la fecha de un recuerdo ajeno', async () => {
+    for (const set of [`title = 'Otro'`, `description = 'x'`, `memory_date = '2020-01-01'`, `tags = '{Viajes}'`, `date_id = null, place_name = 'y'`]) {
+      expect(await fails(as(B, `update memories set ${set} where id = '${MID}'`)), set).toBe(true);
+    }
+    expect(await one(A, `select title from memories where id = '${MID}'`)).toEqual({ title: 'Picnic' });
+  });
+  it('quien lo creó sí puede editarlo', async () => {
+    await as(A, `update memories set title = 'Picnic en el Malecón', description = 'Atardecer' where id = '${MID}'`);
+    expect(await one(B, `select title, description from memories where id = '${MID}'`)).toEqual({ title: 'Picnic en el Malecón', description: 'Atardecer' });
+  });
+  it('la pareja no puede borrar un recuerdo ajeno ni sus fotos', async () => {
+    await as(B, `delete from memory_media where memory_id = '${MID}'`);
+    await as(B, `delete from memories where id = '${MID}'`);
+    expect(await one(A, `select count(*)::int n from memories where id = '${MID}'`)).toEqual({ n: 1 });
+    expect(await one(A, `select count(*)::int n from memory_media where memory_id = '${MID}'`)).toEqual({ n: 1 });
+    expect(await fails(as(B, `insert into memory_media (memory_id, couple_id, path) values ('${MID}', '${CID}', 'x')`))).toBe(true);
+  });
+  it('quien lo creó agrega y quita fotos', async () => {
+    await as(A, `insert into memory_media (memory_id, couple_id, path, position) values ('${MID}', '${CID}', 'nueva', 1)`);
+    await as(A, `delete from memory_media where memory_id = '${MID}' and path = 'nueva'`);
+    expect(await one(A, `select count(*)::int n from memory_media where memory_id = '${MID}'`)).toEqual({ n: 1 });
+  });
+  it('un recuerdo se puede vincular a una cita y desvincular', async () => {
+    const d = await one(A, `insert into dates (couple_id, created_by, title, starts_at) values ('${CID}', '${A}', 'Cita', now() - interval '1 day') returning id`);
+    await as(A, `update memories set date_id = $1 where id = '${MID}'`, [d.id]);
+    expect(await one(B, `select date_id from memories where id = '${MID}'`)).toEqual({ date_id: d.id });
+    await as(A, `update memories set date_id = null where id = '${MID}'`);
+  });
+
   it('borrar un recuerdo borra sus fotos y comentarios', async () => {
     const tmp = 'eeeeeeee-0000-0000-0000-000000000002';
     await as(A, `insert into memories (id, couple_id, created_by, title) values ('${tmp}', '${CID}', '${A}', 'Tmp')`);
@@ -316,11 +345,19 @@ describe('Recuerdos, fotos y comentarios', () => {
 });
 
 describe('Archivos (storage)', () => {
-  it('las fotos solo se suben en la carpeta de la propia pareja', async () => {
-    await as(A, `insert into storage.objects (bucket_id, name) values ('memories', '${CID}/m/1.jpg')`);
-    expect(await fails(as(C, `insert into storage.objects (bucket_id, name) values ('memories', '${CID}/m/2.jpg')`))).toBe(true);
+  it('las fotos solo se suben en la carpeta de la propia pareja, en un recuerdo propio', async () => {
+    const m = await one(A, `insert into memories (couple_id, created_by, title) values ('${CID}', '${A}', 'Con fotos') returning id`);
+    const path = `${CID}/${m.id}/1.jpg`;
+    await as(A, `insert into storage.objects (bucket_id, name) values ('memories', $1)`, [path]);
+    expect(await fails(as(C, `insert into storage.objects (bucket_id, name) values ('memories', $1)`, [`${CID}/${m.id}/2.jpg`]))).toBe(true);
+    // la pareja ve las fotos pero no puede subir ni borrar en un recuerdo que no creó
+    expect(await fails(as(B, `insert into storage.objects (bucket_id, name) values ('memories', $1)`, [`${CID}/${m.id}/3.jpg`]))).toBe(true);
+    await as(B, `delete from storage.objects where name = $1`, [path]);
     expect(await as(C, `select name from storage.objects where bucket_id = 'memories'`)).toEqual([]);
-    expect(await as(B, `select name from storage.objects where bucket_id = 'memories'`)).toEqual([{ name: `${CID}/m/1.jpg` }]);
+    expect(await as(B, `select name from storage.objects where bucket_id = 'memories'`)).toEqual([{ name: path }]);
+    // quien lo creó sí puede borrarla
+    await as(A, `delete from storage.objects where name = $1`, [path]);
+    expect(await as(A, `select name from storage.objects where bucket_id = 'memories'`)).toEqual([]);
   });
   it('cada uno sube su foto de perfil solo en su carpeta; la pareja la ve', async () => {
     await as(A, `insert into storage.objects (bucket_id, name) values ('avatars', '${A}/a.jpg')`);

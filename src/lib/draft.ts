@@ -58,11 +58,12 @@ export function clearDraft(scope = '') {
 const PHOTOS_KEY = `${PREFIX}recuerdo:fotos`;
 
 /** Fotos elegidas para un recuerdo nuevo: se recuperan al volver a abrir el formulario. */
-export function useDraftPhotos(max: number) {
+export function useDraftPhotos(max: number, enabled = true) {
   const [files, setFiles] = useState<File[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(!enabled);
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     get<File[]>(PHOTOS_KEY)
       .then((saved) => alive && saved?.length && setFiles(saved.slice(0, max)))
@@ -71,12 +72,12 @@ export function useDraftPhotos(max: number) {
     return () => {
       alive = false;
     };
-  }, [max]);
+  }, [max, enabled]);
 
   useEffect(() => {
-    if (!loaded) return; // no pisar lo guardado antes de leerlo
+    if (!enabled || !loaded) return; // no pisar lo guardado antes de leerlo
     (files.length ? set(PHOTOS_KEY, files) : del(PHOTOS_KEY)).catch(() => {});
-  }, [files, loaded]);
+  }, [files, loaded, enabled]);
 
   return [files, setFiles, loaded] as const;
 }
