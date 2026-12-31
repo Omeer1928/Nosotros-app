@@ -10,14 +10,30 @@ export function useSession() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+    supabase.auth.getSession().then(async ({ data }) => {
+      let s = data.session;
+      if (s) {
+        // La sesión guardada en el dispositivo puede ser de una cuenta que ya no existe (borrada)
+        // o revocada: se confirma con el servidor. Sin internet se mantiene (la app funciona offline).
+        const { data: u, error } = await supabase.auth.getUser();
+        if (!u.user && error && typeof error.status === 'number' && error.status >= 400 && error.status < 500) {
+          await supabase.auth.signOut({ scope: 'local' });
+          s = null;
+        }
+      }
+      setSession(s);
       setLoading(false);
     });
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
   return { session, loading, userId: session?.user.id ?? null };
+}
+
+/** La cuenta de esta sesión ya no existe: se cierra la sesión del dispositivo y se vuelve al login. */
+export async function sessionGone(): Promise<never> {
+  await supabase.auth.signOut({ scope: 'local' });
+  throw new Error('Tu sesión ya no es válida. Vuelve a entrar.');
 }
 
 /** Lanza el error de Supabase o devuelve los datos. */
@@ -60,12 +76,15 @@ export function useUpdateProfile(userId: string | null) {
         avatar_path = `${userId}/avatar-${Date.now()}.jpg`;
         must(await supabase.storage.from(AVATARS_BUCKET).upload(avatar_path, await compress(p.avatar, 512), { contentType: 'image/jpeg', upsert: true }));
       }
-      must(
+      const updated = must(
         await supabase
           .from('profiles')
           .update({ full_name: p.full_name, nickname: p.nickname ?? null, birthday: p.birthday || null, ...(avatar_path ? { avatar_path } : {}) })
-          .eq('id', userId!),
+          .eq('id', userId!)
+          .select('id'),
       );
+      // 0 filas = el perfil no existe (cuenta borrada): no quedarse "guardando" para siempre
+      if (!updated.length) await sessionGone();
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['me'] }),
   });

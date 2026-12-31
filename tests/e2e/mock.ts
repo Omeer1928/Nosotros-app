@@ -144,6 +144,8 @@ export class MockBackend {
   db: Record<string, Row[]>;
   /** Llamadas que modificaron datos (para comprobar qué envió la app). */
   writes: { method: string; table: string; body: unknown }[] = [];
+  /** La cuenta de la sesión fue borrada en Supabase (la sesión guardada sigue en el dispositivo). */
+  userGone = false;
   private n = 0;
   state: State;
   constructor(state: State) {
@@ -273,7 +275,8 @@ export class MockBackend {
     if (path.startsWith('/storage/v1/object/')) return json({ Key: path });
 
     // ── Auth
-    if (path.startsWith('/auth/v1/user')) return json(session.user);
+    if (path.startsWith('/auth/v1/user'))
+      return this.userGone ? json({ code: 403, error_code: 'user_not_found', msg: 'User from sub claim in JWT does not exist' }, 403) : json(session.user);
     if (path.startsWith('/auth/v1/token')) {
       const { email, password } = req.postDataJSON() as { email: string; password: string };
       return email === 'ana@correo.com' && password === 'clave-segura'

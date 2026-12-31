@@ -53,6 +53,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (userId) refreshPush(userId).catch(() => {});
   }, [userId]);
 
+  // Sesión de una cuenta sin perfil (se borró): cerrar sesión en vez de quedarse trabado en el registro
+  const missingProfile = (me.error as { code?: string } | null)?.code === 'PGRST116';
+  useEffect(() => {
+    if (missingProfile) void supabase.auth.signOut({ scope: 'local' });
+  }, [missingProfile]);
+
   const signedIn = !!session;
   const ready = !loading && (!signedIn || (me.isFetched && coupleQ.isFetched));
 

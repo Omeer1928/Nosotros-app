@@ -19,10 +19,10 @@ export async function open(
   page: Page,
   state: State,
   path: string,
-  opts: { lock?: boolean; theme?: 'light' | 'dark' | 'system'; seed?: (db: MockBackend['db']) => void } = {},
+  opts: { lock?: boolean; theme?: 'light' | 'dark' | 'system'; seed?: (db: MockBackend['db'], mock: MockBackend) => void } = {},
 ) {
   const mock = new MockBackend(state);
-  opts.seed?.(mock.db);
+  opts.seed?.(mock.db, mock);
   await MockBackend.prepare(page.context(), state, opts);
   await mock.attach(page);
   const errors = collectErrors(page);

@@ -73,6 +73,17 @@ test.describe('Ingreso, registro y vinculación', () => {
     await expect(page.getByRole('status')).toContainText('Te enviamos un correo');
   });
 
+  test('una sesión guardada de una cuenta borrada lleva al login (no se traba en el registro)', async ({ page }) => {
+    await open(page, 'ok', '/', { seed: (_db, mock) => void (mock.userGone = true) });
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('tab', { name: 'Crear cuenta' })).toBeVisible();
+  });
+
+  test('si el perfil ya no existe, guardar el registro cierra la sesión en vez de quedarse cargando', async ({ page }) => {
+    await open(page, 'registro', '/registro', { seed: (db) => void (db.profiles = db.profiles.filter((p) => p.id !== A)) });
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
   test('sin sesión, cualquier pantalla lleva al login', async ({ page }) => {
     for (const path of ['/', '/agenda', '/cita/nueva', '/perfil', '/recuerdo/m1']) {
       await open(page, 'login', path);
