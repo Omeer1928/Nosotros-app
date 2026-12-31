@@ -4,7 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@4';
 
-import { eventMessage, offsetLabel, type Message, type Row } from './messages.ts';
+import { dueReminders, eventMessage, reminderLabel, type Message, type Row } from './messages.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
@@ -77,22 +77,22 @@ async function handleReminders() {
 
   let sent = 0;
   for (const d of upcoming ?? []) {
-    const start = new Date(d.starts_at).getTime();
+    const start = new Date(d.starts_at);
     const already: number[] = d.reminders_sent ?? [];
-    const due = (d.remind_offsets as number[]).filter((o) => !already.includes(o) && start - o * 60_000 <= now);
-    if (!due.length) continue;
-    // Si varios vencieron a la vez (p. ej. la cita se creó tarde), se envía solo el más cercano
-    const closest = Math.min(...due);
-    const couple = await members(d.couple_id);
-    if (!couple) continue;
-    const when = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(start));
-    sent += await sendTo([couple.user_a, couple.user_b], {
-      title: `${offsetLabel(closest)}: ${d.title}`,
-      body: `${when}${d.place_name ? ` · ${d.place_name}` : ''}`,
-      url: '/agenda',
-      tag: `reminder-${d.id}-${closest}`,
-    });
-    await supabase.from('dates').update({ reminders_sent: [...already, ...due] }).eq('id', d.id);
+    const { mark, notify } = dueReminders(d.remind_offsets as number[], already, start, new Date(now));
+    if (!mark.length) continue;
+    if (notify) {
+      const couple = await members(d.couple_id);
+      if (!couple) continue;
+      const when = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(start);
+      sent += await sendTo([couple.user_a, couple.user_b], {
+        title: `${reminderLabel(start, new Date(now))}: ${d.title}`,
+        body: `${when}${d.place_name ? ` · ${d.place_name}` : ''}`,
+        url: '/agenda',
+        tag: `reminder-${d.id}`,
+      });
+    }
+    await supabase.from('dates').update({ reminders_sent: [...already, ...mark] }).eq('id', d.id);
   }
   return sent;
 }

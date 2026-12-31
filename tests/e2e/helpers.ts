@@ -15,8 +15,14 @@ export function collectErrors(page: Page) {
   return errors;
 }
 
-export async function open(page: Page, state: State, path: string, opts: { lock?: boolean; theme?: 'light' | 'dark' | 'system' } = {}) {
+export async function open(
+  page: Page,
+  state: State,
+  path: string,
+  opts: { lock?: boolean; theme?: 'light' | 'dark' | 'system'; seed?: (db: MockBackend['db']) => void } = {},
+) {
   const mock = new MockBackend(state);
+  opts.seed?.(mock.db);
   await MockBackend.prepare(page.context(), state, opts);
   await mock.attach(page);
   const errors = collectErrors(page);

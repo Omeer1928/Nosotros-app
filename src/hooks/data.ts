@@ -213,6 +213,7 @@ export function useCreateMemory() {
       memory_date: string;
       place_name?: string;
       tags: string[];
+      date_id?: string | null;
       photos: File[];
       onProgress?: (done: number, total: number) => void;
     }) => {

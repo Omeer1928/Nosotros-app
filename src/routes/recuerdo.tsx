@@ -3,11 +3,11 @@ import { es } from 'date-fns/locale';
 import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import { IconBack, IconHeart, IconSend } from '@/components/icons';
+import { IconBack, IconCalendar, IconHeart, IconSend } from '@/components/icons';
 import { Avatar, Card, Spinner } from '@/components/ui';
 import { cx } from '@/lib/cx';
 import { useApp } from '@/hooks/app';
-import { useAddComment, useMemory, useSignedUrls, useToggleFavorite } from '@/hooks/data';
+import { useAddComment, useDate, useMemory, useSignedUrls, useToggleFavorite } from '@/hooks/data';
 import { firstName, fmt } from '@/lib/dates';
 import { MEMORIES_BUCKET } from '@/lib/supabase';
 
@@ -27,6 +27,7 @@ export default function Recuerdo() {
   const memory = q.data?.memory;
   const paths = memory ? [...memory.memory_media].sort((a, b) => a.position - b.position).map((m) => m.path) : [];
   const urls = useSignedUrls(MEMORIES_BUCKET, paths);
+  const linked = useDate(memory?.date_id ?? undefined);
   if (!memory) return <Spinner />;
 
   const send = (e: FormEvent) => {
@@ -75,6 +76,11 @@ export default function Recuerdo() {
             {fmt(memory.memory_date, "EEEE d 'de' MMMM yyyy")}
             {memory.place_name ? ` · ${memory.place_name}` : ''}
           </p>
+          {linked.data ? (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-[10px] bg-plum-soft px-3 py-1.5 text-xs font-semibold text-plum-fg">
+              <IconCalendar size={14} /> De la cita: {linked.data.title}
+            </p>
+          ) : null}
         </div>
         {memory.description ? <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink2">{memory.description}</p> : null}
         {memory.tags.length ? (

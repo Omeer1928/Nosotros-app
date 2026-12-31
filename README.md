@@ -52,7 +52,7 @@ npm run dev                    # http://localhost:5173
    - `supabase/migrations/20261221000060_multi_reminders.sql` (varios recordatorios por cita)
    - `supabase/migrations/20261221000070_wishes_special_dates.sql` (reprogramadas, lista de deseos y fechas importantes)
    - `supabase/migrations/20261229000000_hardening.sql` (seguridad: nadie cambia quién forma la pareja, autoría real, códigos de vinculación de 6 caracteres y límite de intentos)
-3. **Ingreso por correo:** con la plantilla por defecto llega un **enlace** que inicia sesión al tocarlo. Para que además llegue un **código** (útil en el iPhone con la app instalada) hay que configurar SMTP propio (Authentication → Emails → SMTP Settings, por ejemplo con Resend) y agregar `{{ .Token }}` en la plantilla *Magic link or OTP*.
+3. **Ingreso con correo y contraseña:** en **Authentication → Sign In / Providers → Email** desactiva **Confirm email**. Así cada uno crea su cuenta y entra de inmediato, en el navegador o en la app instalada, sin abrir enlaces del correo. (El correo solo se usa para "¿Olvidaste tu contraseña?".)
 4. **Authentication → URL Configuration**: Site URL = la URL de Vercel (o `http://localhost:5173` mientras pruebas) y en Redirect URLs agrega `http://localhost:5173/**` y la de Vercel.
 5. **Project Settings → API Keys**: copia la URL y la *publishable key* a `.env.local`.
 

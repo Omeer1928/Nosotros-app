@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router';
 
 import { IconMap, IconPin } from '@/components/icons';
 import type { Place } from '@/components/location-picker';
+import { DraftNotice } from '@/components/draft-notice';
 import { Button, Field, Page, Spinner, TextArea, TopBar } from '@/components/ui';
 import { WISH_CATEGORIES } from '@/components/wish-categories';
 import { useApp } from '@/hooks/app';
 import { useSaveWish } from '@/hooks/data';
 import { cx } from '@/lib/cx';
+import { clearDraft, useDraftState } from '@/lib/draft';
 
 const LocationPicker = lazy(() => import('@/components/location-picker'));
 
@@ -15,13 +17,13 @@ export default function NuevoDeseo() {
   const navigate = useNavigate();
   const { couple, userId } = useApp();
   const save = useSaveWish();
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Restaurantes');
-  const [placeName, setPlaceName] = useState('');
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [title, setTitle] = useDraftState('deseo:title', '');
+  const [category, setCategory] = useDraftState('deseo:category', 'Restaurantes');
+  const [placeName, setPlaceName] = useDraftState('deseo:place', '');
+  const [coords, setCoords] = useDraftState<{ lat: number; lng: number } | null>('deseo:coords', null);
   const [mapOpen, setMapOpen] = useState(false);
-  const [link, setLink] = useState('');
-  const [notes, setNotes] = useState('');
+  const [link, setLink] = useDraftState('deseo:link', '');
+  const [notes, setNotes] = useDraftState('deseo:notes', '');
   const [error, setError] = useState<string | null>(null);
 
   const submit = (e: FormEvent) => {
@@ -37,13 +39,20 @@ export default function NuevoDeseo() {
         place_name: placeName.trim() || null, place_lat: coords?.lat ?? null, place_lng: coords?.lng ?? null,
         link: url || null, notes: notes.trim() || null,
       },
-      { onSuccess: () => navigate('/deseos', { replace: true }), onError: (err) => setError(err.message) },
+      {
+        onSuccess: () => {
+          clearDraft('deseo:');
+          navigate('/deseos', { replace: true });
+        },
+        onError: (err) => setError(err.message),
+      },
     );
   };
 
   return (
     <Page size="lg">
       <TopBar title="Nuevo deseo" close />
+      <DraftNotice scope="deseo:" />
       <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
         <section className="flex flex-col gap-2">
           <h2 className="text-[13px] font-semibold text-muted">Categoría</h2>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstName, fmt, relationshipStats, toIso } from './dates';
+import { firstName, fmt, relationshipStats, toIso, untilLabel } from './dates';
 
 const day = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
 
@@ -95,5 +95,24 @@ describe('firstName', () => {
     [undefined, ''],
   ])('%j → %j', (input, out) => {
     expect(firstName(input)).toBe(out);
+  });
+});
+
+describe('untilLabel (cuánto falta para una cita)', () => {
+  const now = new Date(2026, 11, 30, 19, 0); // 30 dic, 7:00 p. m.
+  it.each([
+    [new Date(2026, 11, 30, 20, 0), 'en 1 h'], // el caso reportado: hoy, dentro de una hora
+    [new Date(2026, 11, 30, 19, 30), 'en 30 min'],
+    [new Date(2026, 11, 30, 19, 0, 20), 'en 1 min'],
+    [new Date(2026, 11, 30, 21, 59), 'en 2 h'],
+    [new Date(2026, 11, 30, 23, 30), 'hoy'],
+    [new Date(2026, 11, 31, 0, 30), 'mañana'], // pasada la medianoche ya es mañana
+    [new Date(2026, 11, 31, 22, 0), 'mañana'],
+    [new Date(2027, 0, 1, 9, 0), 'en 2 días'],
+    [new Date(2027, 0, 6, 20, 0), 'en 7 días'],
+    [new Date(2026, 11, 30, 18, 50), 'ahora'],
+  ])('%s → %s', (start, label) => expect(untilLabel(start, now)).toBe(label));
+  it('acepta la fecha como texto ISO', () => {
+    expect(untilLabel(new Date(2026, 11, 30, 20, 0).toISOString(), now)).toBe('en 1 h');
   });
 });

@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { IconBell, IconClock, IconMap, IconPin } from '@/components/icons';
+import { DraftNotice } from '@/components/draft-notice';
 import type { Place } from '@/components/location-picker';
 import { MonthCalendar } from '@/components/month-calendar';
 import { Button, Card, Chip, Field, IconBadge, Page, Spinner, Switch, TextArea, TopBar } from '@/components/ui';
@@ -10,6 +11,7 @@ import { useApp } from '@/hooks/app';
 import { useCreateDate, useDate, useRescheduleDate, useSaveWish, useSetDateStatus } from '@/hooks/data';
 import type { CoupleDate } from '@/lib/database.types';
 import { firstName, fmt, toIso } from '@/lib/dates';
+import { clearDraft, useDraftState } from '@/lib/draft';
 
 // El mapa (Leaflet) se descarga solo cuando se abre
 const LocationPicker = lazy(() => import('@/components/location-picker'));
@@ -53,12 +55,19 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
   const lng = params.get('lng');
 
   const [now] = useState(() => new Date());
-  const [title, setTitle] = useState(existing?.title ?? params.get('titulo') ?? '');
-  const [category, setCategory] = useState(existing?.category ?? 'Cena');
-  const [day, setDay] = useState<Date | null>(start && start > now ? start : null);
-  const [time, setTime] = useState(start ? format(start, 'HH:mm') : '20:00');
-  const [placeName, setPlaceName] = useState(existing?.place_name ?? params.get('lugar') ?? '');
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
+  // Solo una cita nueva "en blanco" guarda borrador (al editar o venir de un deseo los datos ya existen)
+  const draft = mode === 'new' && !params.get('titulo') ? 'cita:' : null;
+  const k = (name: string) => (draft ? draft + name : null);
+  const [title, setTitle] = useDraftState(k('title'), existing?.title ?? params.get('titulo') ?? '');
+  const [category, setCategory] = useDraftState(k('category'), existing?.category ?? 'Cena');
+  const [day, setDay] = useDraftState<Date | null>(k('day'), start && start > now ? start : null, (raw) => {
+    const d = raw ? new Date(raw as string) : null;
+    // un día ya pasado del borrador no sirve
+    return d && d.getTime() >= new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() ? d : null;
+  });
+  const [time, setTime] = useDraftState(k('time'), start ? format(start, 'HH:mm') : '20:00');
+  const [placeName, setPlaceName] = useDraftState(k('place'), existing?.place_name ?? params.get('lugar') ?? '');
+  const [coords, setCoords] = useDraftState<{ lat: number; lng: number } | null>(k('coords'), 
     existing?.place_lat != null && existing.place_lng != null
       ? { lat: existing.place_lat, lng: existing.place_lng }
       : lat && lng
@@ -66,9 +75,9 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
         : null,
   );
   const [mapOpen, setMapOpen] = useState(false);
-  const [reminders, setReminders] = useState<number[]>(existing?.remind_offsets ?? [1440, 60]);
-  const [weekly, setWeekly] = useState(existing?.repeats_weekly ?? false);
-  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [reminders, setReminders] = useDraftState<number[]>(k('reminders'), existing?.remind_offsets ?? [1440, 60]);
+  const [weekly, setWeekly] = useDraftState(k('weekly'), existing?.repeats_weekly ?? false);
+  const [notes, setNotes] = useDraftState(k('notes'), existing?.notes ?? '');
   const [error, setError] = useState<string | null>(null);
 
   const toggleReminder = (min: number) =>
@@ -98,6 +107,7 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
         ...done,
         // Si venía de la lista de deseos, el deseo queda marcado como agendado
         onSuccess: (d) => {
+          clearDraft('cita:');
           if (fromWish) saveWish.mutate({ id: fromWish, date_id: d.id });
           navigate('/agenda', { replace: true });
         },
@@ -114,6 +124,7 @@ function DateForm({ existing, mode }: { existing: CoupleDate | null; mode: Mode 
   return (
     <Page size="full">
       <TopBar title={mode === 'counter' ? 'Proponer otra fecha' : mode === 'edit' ? 'Modificar cita' : 'Nueva cita'} close />
+      {draft ? <DraftNotice scope={draft} /> : null}
       {mode !== 'new' ? (
         <p className="rounded-2xl bg-plum-soft px-4 py-3 text-sm text-ink2">
           {mode === 'edit' && existing?.status === 'accepted'

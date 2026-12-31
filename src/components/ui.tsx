@@ -108,7 +108,7 @@ export function Chip({ label, selected, onClick }: { label: string; selected?: b
       aria-pressed={selected}
       onClick={onClick}
       className={cx(
-        'h-[38px] shrink-0 rounded-xl px-4 text-[13px] transition',
+        'h-[38px] shrink-0 snap-start rounded-xl px-4 text-[13px] transition',
         selected ? 'bg-inverse font-bold text-white dark:bg-accent' : 'border border-line bg-surface font-semibold text-ink',
       )}>
       {label}

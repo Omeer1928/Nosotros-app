@@ -274,6 +274,19 @@ export class MockBackend {
 
     // ── Auth
     if (path.startsWith('/auth/v1/user')) return json(session.user);
+    if (path.startsWith('/auth/v1/token')) {
+      const { email, password } = req.postDataJSON() as { email: string; password: string };
+      return email === 'ana@correo.com' && password === 'clave-segura'
+        ? json(session)
+        : json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+    }
+    if (path.startsWith('/auth/v1/signup')) {
+      const { email } = req.postDataJSON() as { email: string };
+      return email === 'ana@correo.com'
+        ? json({ code: 422, error_code: 'user_already_exists', msg: 'User already registered' }, 422)
+        : json(session);
+    }
+    if (path.startsWith('/auth/v1/recover')) return json({});
     if (path.startsWith('/auth/v1/otp')) return json({});
     if (path.startsWith('/auth/v1/verify')) {
       const { token } = req.postDataJSON() as { token: string };

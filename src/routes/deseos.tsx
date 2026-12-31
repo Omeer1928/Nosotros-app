@@ -10,6 +10,7 @@ import { cx } from '@/lib/cx';
 import type { Wish } from '@/lib/database.types';
 import { firstName, fmt } from '@/lib/dates';
 import { daysLabel, upcomingSpecialDates } from '@/lib/special';
+import { clearDraft, hasDraft, useDraftState } from '@/lib/draft';
 
 export default function Deseos() {
   const [params, setParams] = useSearchParams();
@@ -60,7 +61,7 @@ function Wishes() {
 
   return (
     <>
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
+      <div className="-mx-5 flex snap-x gap-2.5 overflow-x-auto scroll-px-5 px-5 py-1.5 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
         {['Todos', ...WISH_CATEGORIES.map((c) => c.name)].map((name) => (
           <Chip key={name} label={`${name}${count(name) ? ` · ${count(name)}` : ''}`} selected={cat === name} onClick={() => setCat(name)} />
         ))}
@@ -185,12 +186,13 @@ function SpecialDates() {
   const save = useSaveSpecialDate();
   const del = useDeleteSpecialDate();
   const [today] = useState(() => new Date());
-  const [adding, setAdding] = useState(false);
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState('Día especial');
-  const [date, setDate] = useState('');
-  const [yearly, setYearly] = useState(true);
-  const [notify, setNotify] = useState<number[]>([7, 0]);
+  // Si quedó algo escrito (se recargó la app), el formulario se abre solo con eso
+  const [adding, setAdding] = useState(() => hasDraft('fecha:'));
+  const [title, setTitle] = useDraftState('fecha:title', '');
+  const [kind, setKind] = useDraftState('fecha:kind', 'Día especial');
+  const [date, setDate] = useDraftState('fecha:date', '');
+  const [yearly, setYearly] = useDraftState('fecha:yearly', true);
+  const [notify, setNotify] = useDraftState<number[]>('fecha:notify', [7, 0]);
   const [error, setError] = useState<string | null>(null);
 
   const upcoming = upcomingSpecialDates(rows.data ?? [], me, partner, couple, today);
@@ -208,6 +210,7 @@ function SpecialDates() {
           setAdding(false);
           setTitle('');
           setDate('');
+          clearDraft('fecha:');
         },
         onError: (err) => setError(err.message),
       },

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { ProposalCard } from '@/components/date-cards';
@@ -7,8 +6,9 @@ import { IconBell, IconCalendar, IconChevron, IconGift, IconImage, IconPlus, Ico
 import { InstallBanner } from '@/components/install-banner';
 import { Avatar, Card, Page, Title } from '@/components/ui';
 import { useApp } from '@/hooks/app';
+import { useNow } from '@/hooks/now';
 import { coverOf, useDates, useMemories, useSignedUrls, useSpecialDates, useWishes } from '@/hooks/data';
-import { firstName, fmt, relationshipStats } from '@/lib/dates';
+import { firstName, fmt, relationshipStats, untilLabel } from '@/lib/dates';
 import { daysLabel, upcomingSpecialDates } from '@/lib/special';
 import { AVATARS_BUCKET, MEMORIES_BUCKET } from '@/lib/supabase';
 
@@ -16,7 +16,7 @@ export default function Inicio() {
   const { userId, me, partner, couple } = useApp();
   const dates = useDates(couple?.id);
   const memories = useMemories(couple?.id);
-  const [now] = useState(() => new Date());
+  const now = useNow();
   const avatars = useSignedUrls(AVATARS_BUCKET, [me?.avatar_path, partner?.avatar_path]);
   const special = useSpecialDates(couple?.id);
   const wishes = useWishes(couple?.id);
@@ -39,8 +39,6 @@ export default function Inicio() {
   // Últimos recuerdos: solo se muestran en el panel de escritorio
   const recent = (memories.data ?? []).slice(0, 4);
   const coverUrl = useSignedUrls(MEMORIES_BUCKET, [cover, ...recent.map(coverOf)]);
-
-  const daysTo = next ? Math.ceil((new Date(next.starts_at).getTime() - now.getTime()) / 86400_000) : 0;
 
   return (
     <Page tabs>
@@ -134,7 +132,7 @@ export default function Inicio() {
               </p>
             </div>
             <span className="shrink-0 rounded-full bg-accent px-2.5 py-1.5 text-xs font-bold">
-              {daysTo <= 0 ? 'hoy' : daysTo === 1 ? 'mañana' : `en ${daysTo} días`}
+              {untilLabel(next.starts_at, now)}
             </span>
           </Link>
         ) : (

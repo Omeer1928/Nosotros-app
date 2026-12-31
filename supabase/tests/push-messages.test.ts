@@ -1,7 +1,7 @@
 // Textos de las notificaciones push: qué aviso le llega a la otra persona según el cambio.
 import { describe, expect, it } from 'vitest';
 
-import { eventMessage, offsetLabel } from '../functions/push/messages';
+import { dueReminders, eventMessage, reminderLabel } from '../functions/push/messages';
 
 const date = { id: 'd1', couple_id: 'c', title: 'Cena en Barranco', starts_at: '2027-01-02T01:00:00Z', status: 'proposed' };
 
@@ -54,12 +54,34 @@ describe('Avisos de recuerdos, comentarios y deseos', () => {
 });
 
 describe('Recordatorios', () => {
+  // Hora de Lima = UTC-5
+  const lima = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 11, d, h + 5, m));
+  const now = lima(30, 19); // 30 dic, 7:00 p. m.
+
   it.each([
-    [0, '¡Es ahora!'],
-    [30, 'En 30 min'],
-    [60, 'En 1 h'],
-    [180, 'En 3 h'],
-    [1440, 'Mañana'],
-    [10080, 'En 7 días'],
-  ])('%i min antes → %s', (min, label) => expect(offsetLabel(min)).toBe(label));
+    [lima(30, 20), 'En 1 h'], // el caso reportado: hoy dentro de una hora (antes decía "Mañana")
+    [lima(30, 20, 10), 'En 1 h 10 min'],
+    [lima(30, 19, 30), 'En 30 min'],
+    [lima(30, 19, 1), '¡Es ahora!'],
+    [lima(30, 23), 'Hoy'],
+    [lima(31, 0, 30), 'Mañana'],
+    [lima(31, 21), 'Mañana'],
+    [lima(32, 9), 'En 2 días'], // 1 de enero
+  ])('%s → %s', (start, label) => expect(reminderLabel(start, now)).toBe(label));
+
+  it('una cita para dentro de 1 h 10 min: el de "1 día antes" se salta sin avisar', () => {
+    expect(dueReminders([1440, 60], [], lima(30, 20, 10), now)).toEqual({ mark: [1440], notify: false });
+  });
+  it('…y 10 min después llega el de "1 h antes"', () => {
+    expect(dueReminders([1440, 60], [1440], lima(30, 20, 10), lima(30, 19, 10))).toEqual({ mark: [60], notify: true });
+  });
+  it('a tiempo: el de 1 día antes se envía', () => {
+    expect(dueReminders([1440, 60], [], lima(31, 18, 58), now)).toEqual({ mark: [1440], notify: true });
+  });
+  it('no repite los ya enviados', () => {
+    expect(dueReminders([1440, 60], [1440, 60], lima(30, 19, 30), now)).toEqual({ mark: [], notify: false });
+  });
+  it('si vencen varios a la vez, se marcan todos y se avisa una sola vez', () => {
+    expect(dueReminders([1440, 60, 30], [], lima(30, 19, 25), now)).toEqual({ mark: [1440, 60, 30], notify: true });
+  });
 });

@@ -13,6 +13,7 @@ import { disablePush, enablePush, isIOS, isStandalone, pushState } from '@/lib/p
 import { AVATARS_BUCKET, supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import { useSettings } from '@/stores/settings';
+import { clearDraft } from '@/lib/draft';
 
 export default function Perfil() {
   const navigate = useNavigate();
@@ -149,7 +150,10 @@ export default function Perfil() {
 
           <Card className="py-1">
             <Row icon={<IconBadge tone="red"><IconUnlink /></IconBadge>} label="Desvincular pareja" danger onClick={unlink} />
-            <Row icon={<IconBadge tone="soft"><IconLogout /></IconBadge>} label="Cerrar sesión" last onClick={() => supabase.auth.signOut()} />
+            <Row icon={<IconBadge tone="soft"><IconLogout /></IconBadge>} label="Cerrar sesión" last onClick={() => {
+              clearDraft();
+              void supabase.auth.signOut();
+            }} />
           </Card>
 
           <button type="button" onClick={() => s.setThemeMode('system')} className="min-h-9 text-center text-xs text-muted">

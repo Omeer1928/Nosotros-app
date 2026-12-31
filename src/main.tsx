@@ -18,6 +18,7 @@ import Album from '@/routes/album';
 import Deseos from '@/routes/deseos';
 import Inicio from '@/routes/inicio';
 import Login from '@/routes/login';
+import NuevaClave from '@/routes/nueva-clave';
 import NuevaCita from '@/routes/nueva-cita';
 import NuevoDeseo from '@/routes/nuevo-deseo';
 import NuevoRecuerdo from '@/routes/nuevo-recuerdo';
@@ -70,6 +71,8 @@ function Gate() {
   if (!ready) return <Spinner />;
 
   const at = (p: string) => pathname === p;
+  // El enlace de "olvidé mi contraseña" abre esta pantalla con o sin sesión
+  if (at('/nueva-clave')) return <Outlet />;
   if (!signedIn) return at('/login') ? <Outlet /> : <Navigate to="/login" replace />;
   if (!onboarded) return at('/registro') ? <Outlet /> : <Navigate to="/registro" replace />;
   if (!paired) return at('/vincular') ? <Outlet /> : <Navigate to="/vincular" replace />;
@@ -104,6 +107,7 @@ const router = createBrowserRouter([
     element: <Root />,
     children: [
       { path: '/login', element: <Login /> },
+      { path: '/nueva-clave', element: <NuevaClave /> },
       { path: '/registro', element: <ProfileForm onboarding /> },
       { path: '/vincular', element: <Vincular /> },
       { path: '/seguridad/pin', element: <SeguridadPin /> },

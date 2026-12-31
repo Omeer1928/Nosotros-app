@@ -32,6 +32,35 @@ export function eventMessage(table: string, op: string, record: Row, old: Row | 
   return null;
 }
 
-/** "En 1 h", "Mañana"… para los recordatorios (minutos antes de la cita). */
-export const offsetLabel = (min: number) =>
-  min === 0 ? '¡Es ahora!' : min < 60 ? `En ${min} min` : min < 1440 ? `En ${min / 60} h` : min === 1440 ? 'Mañana' : `En ${Math.round(min / 1440)} días`;
+/** Día de calendario (YYYY-MM-DD) en una zona horaria. */
+const dayIn = (d: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+
+/**
+ * Título del recordatorio según lo que REALMENTE falta (no según el recordatorio elegido):
+ * una cita de hoy en 1 hora dice "En 1 h", nunca "Mañana".
+ */
+export function reminderLabel(start: Date, now: Date, timeZone = 'America/Lima') {
+  const min = Math.round((start.getTime() - now.getTime()) / 60_000);
+  if (min <= 2) return '¡Es ahora!';
+  if (min < 60) return `En ${min} min`;
+  const days = Math.round((Date.parse(dayIn(start, timeZone)) - Date.parse(dayIn(now, timeZone))) / 86_400_000);
+  if (days === 0) {
+    if (min >= 180) return 'Hoy';
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return m >= 5 ? `En ${h} h ${m} min` : `En ${h} h`;
+  }
+  if (days === 1) return 'Mañana';
+  return `En ${days} días`;
+}
+
+/**
+ * Qué recordatorio enviar ahora. Los que vencieron hace más de 15 min (porque la cita se creó o aceptó
+ * tarde, p. ej. el de "1 día antes" para una cita de hoy) se marcan como enviados sin avisar.
+ * Devuelve los minutos a marcar y si hay que avisar.
+ */
+export function dueReminders(offsets: number[], sent: number[], start: Date, now: Date) {
+  const due = offsets.filter((o) => !sent.includes(o) && start.getTime() - o * 60_000 <= now.getTime());
+  const fresh = due.filter((o) => now.getTime() - (start.getTime() - o * 60_000) <= 15 * 60_000);
+  return { mark: due, notify: fresh.length > 0 };
+}

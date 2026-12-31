@@ -22,28 +22,55 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Navegación pr
 test.describe('Ingreso, registro y vinculación', () => {
   test.use({ viewport: MOBILE });
 
-  test('login: pide el correo, luego el código; un código malo avisa y el bueno entra', async ({ page }) => {
+  test('login con contraseña: una incorrecta avisa y la correcta entra (sin enlaces de correo)', async ({ page }) => {
     const { errors } = await open(page, 'login', '/login');
-    const send = page.getByRole('button', { name: 'Enviar código' });
-    await expect(send).toBeDisabled();
     await page.getByLabel('Correo').fill('ana@correo.com');
-    await send.click();
-    await expect(page.getByText('toca el enlace')).toBeVisible();
-    await page.getByLabel('Código (si te llegó uno)').fill('000000');
-    await page.getByRole('button', { name: 'Entrar con código' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Código incorrecto o vencido');
-    await page.getByLabel('Código (si te llegó uno)').fill('123456');
-    await page.getByRole('button', { name: 'Entrar con código' }).click();
+    await page.getByLabel('Contraseña').fill('equivocada');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('Correo o contraseña incorrectos.');
+    await page.getByLabel('Contraseña').fill('clave-segura');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).not.toHaveURL(/\/login/);
     expect(errors).toEqual([]);
   });
 
-  test('login: se puede corregir el correo', async ({ page }) => {
+  test('login: valida el correo y el largo de la contraseña antes de enviar', async ({ page }) => {
     await open(page, 'login', '/login');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('Escribe tu correo.');
     await page.getByLabel('Correo').fill('ana@correo.com');
-    await page.getByRole('button', { name: 'Enviar código' }).click();
-    await page.getByRole('button', { name: /Volver a intentar/ }).click();
-    await expect(page.getByLabel('Correo')).toBeEnabled();
+    await page.getByLabel('Contraseña').fill('123');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('al menos 8 caracteres');
+  });
+
+  test('crear cuenta: las contraseñas deben coincidir; un correo ya usado avisa; uno nuevo entra', async ({ page }) => {
+    await open(page, 'login', '/login');
+    await page.getByRole('tab', { name: 'Crear cuenta' }).click();
+    await page.getByLabel('Correo').fill('luis@correo.com');
+    await page.getByLabel('Contraseña', { exact: true }).fill('clave-segura');
+    await page.getByLabel('Repite la contraseña').fill('otra-clave');
+    await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+    await expect(page.getByRole('alert')).toHaveText('Las contraseñas no coinciden.');
+    await page.getByLabel('Correo').fill('ana@correo.com');
+    await page.getByLabel('Repite la contraseña').fill('clave-segura');
+    await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('ya tiene una cuenta');
+    await page.getByLabel('Correo').fill('luis@correo.com');
+    await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+    await expect(page).not.toHaveURL(/\/login/);
+  });
+
+  test('mostrar/ocultar contraseña y "olvidé mi contraseña"', async ({ page }) => {
+    await open(page, 'login', '/login');
+    const pass = page.getByLabel('Contraseña');
+    await expect(pass).toHaveAttribute('type', 'password');
+    await page.getByRole('button', { name: 'Mostrar' }).click();
+    await expect(pass).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: '¿Olvidaste tu contraseña?' }).click();
+    await page.getByLabel('Correo').fill('ana@correo.com');
+    await page.getByRole('button', { name: 'Enviar enlace' }).click();
+    await expect(page.getByRole('status')).toContainText('Te enviamos un correo');
   });
 
   test('sin sesión, cualquier pantalla lleva al login', async ({ page }) => {
@@ -128,6 +155,47 @@ test.describe('Citas', () => {
     await page.getByLabel('Hora').fill('00:00');
     await page.getByRole('button', { name: 'Proponer cita' }).click();
     await expect(page.getByRole('alert')).toContainText('Esa hora ya pasó');
+  });
+
+  test('una cita de hoy dentro de 1 hora dice "en 1 h" (no "mañana")', async ({ page }) => {
+    // Reloj fijo: hoy al mediodía (hora de Lima) y la cita a la 1:01 p. m.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+    const noon = new Date(`${today}T12:00:00-05:00`);
+    await page.clock.setFixedTime(noon);
+    const inOneHour = new Date(noon.getTime() + 61 * 60_000).toISOString();
+    await open(page, 'ok', '/', {
+      seed: (db) => {
+        db.dates = db.dates.map((d) => (d.id === 'd1' ? { ...d, starts_at: inOneHour } : d));
+      },
+    });
+    await expect(page.getByText('Noche de pelis')).toBeVisible();
+    await expect(page.getByText(/^en 1 h$/)).toBeVisible();
+    await expect(page.getByText('mañana', { exact: true })).toHaveCount(0);
+  });
+
+  test('borrador: lo escrito en una cita nueva sigue ahí al recargar y se borra al guardar', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    await page.getByLabel('¿Qué van a hacer?').fill('Cine en Larcomar');
+    await page.getByLabel('Lugar').fill('Larcomar');
+    const day = addDays(new Date(), 4);
+    await pickDay(page, day);
+    await page.reload();
+    await expect(page.getByText('Recuperamos lo que estabas llenando.')).toBeVisible();
+    await expect(page.getByLabel('¿Qué van a hacer?')).toHaveValue('Cine en Larcomar');
+    await expect(page.getByLabel('Lugar')).toHaveValue('Larcomar');
+    await expect(page.getByRole('button', { name: dayLabel(day), exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Proponer cita' }).click();
+    await expect(page).toHaveURL(/\/agenda$/);
+    await page.goto('/cita/nueva');
+    await expect(page.getByLabel('¿Qué van a hacer?')).toHaveValue('');
+  });
+
+  test('borrador: "Empezar de cero" limpia el formulario', async ({ page }) => {
+    await open(page, 'ok', '/cita/nueva');
+    await page.getByLabel('¿Qué van a hacer?').fill('Algo');
+    await page.reload();
+    await page.getByRole('button', { name: 'Empezar de cero' }).click();
+    await expect(page.getByLabel('¿Qué van a hacer?')).toHaveValue('');
   });
 
   test('propuesta en Inicio: Aceptar la confirma', async ({ page }) => {
@@ -240,6 +308,13 @@ test.describe('Deseos y fechas importantes', () => {
     expect(mock.writes.find((w) => w.table === 'wishes')!.body).toMatchObject({ title: 'Ir a Máncora', category: 'Viajes', link: 'https://tiktok.com/x' });
   });
 
+  test('borrador de deseo: sigue al recargar', async ({ page }) => {
+    await open(page, 'ok', '/deseos/nuevo');
+    await page.getByLabel('¿Qué quieren hacer o conocer?').fill('Ir a Huacachina');
+    await page.reload();
+    await expect(page.getByLabel('¿Qué quieren hacer o conocer?')).toHaveValue('Ir a Huacachina');
+  });
+
   test('un deseo sin título no se guarda', async ({ page }) => {
     const { mock } = await open(page, 'ok', '/deseos/nuevo');
     await page.getByRole('button', { name: 'Agregar a la lista' }).click();
@@ -314,6 +389,43 @@ test.describe('Álbum y recuerdos', () => {
     await expect.poll(() => mock.writes.find((w) => w.table === 'memories')?.body).toEqual({ is_favorite: true });
     await page.getByRole('button', { name: 'Volver' }).click();
     await expect(page).toHaveURL(/\/album$/);
+  });
+
+  test('recuerdo vinculado a una cita pasada: completa los datos y guarda la cita', async ({ page }) => {
+    const yesterday = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { mock } = await open(page, 'ok', '/recuerdo/nuevo', {
+      seed: (db) => {
+        db.dates = db.dates.map((d) => (d.id === 'd2' ? { ...d, starts_at: yesterday } : d));
+      },
+    });
+    await expect(page.getByRole('button', { name: 'Sin cita' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: /Cena en Barranco/ }).click();
+    await expect(page.getByLabel('Título')).toHaveValue('Cena en Barranco');
+    await expect(page.getByLabel('Lugar')).toHaveValue('Isolina');
+    await page.getByRole('button', { name: 'Guardar recuerdo' }).click();
+    await expect(page).toHaveURL(/\/recuerdo\/new-memories-/);
+    expect(mock.writes.find((w) => w.table === 'memories')!.body).toMatchObject({ date_id: 'd2', title: 'Cena en Barranco' });
+    await expect(page.getByText('De la cita: Cena en Barranco')).toBeVisible();
+  });
+
+  test('recuerdo sin cita: date_id queda vacío y las citas futuras no aparecen', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/recuerdo/nuevo');
+    await expect(page.getByRole('button', { name: /Noche de pelis/ })).toHaveCount(0);
+    await page.getByLabel('Título').fill('Tarde de juegos');
+    await page.getByRole('button', { name: 'Guardar recuerdo' }).click();
+    await expect(page).toHaveURL(/\/recuerdo\/new-memories-/);
+    expect((mock.writes.find((w) => w.table === 'memories')!.body as Record<string, unknown>).date_id ?? null).toBeNull();
+  });
+
+  test('borrador de recuerdo: textos y fotos siguen ahí al recargar', async ({ page }) => {
+    await open(page, 'ok', '/recuerdo/nuevo');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+    await page.locator('input[type="file"]').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: png }]);
+    await page.getByLabel('Título').fill('Playa');
+    await page.waitForTimeout(400); // guardado en IndexedDB
+    await page.reload();
+    await expect(page.getByLabel('Título')).toHaveValue('Playa');
+    await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(1);
   });
 
   test('subir un recuerdo con fotos', async ({ page }) => {
