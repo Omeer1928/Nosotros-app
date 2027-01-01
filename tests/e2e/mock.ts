@@ -81,10 +81,13 @@ export function seed(state: State) {
   for (const m of db.memories) for (let i = 0; i < 3; i++) db.memory_media.push({ id: `${m.id}-${i}`, memory_id: m.id, couple_id: CID, path: `${CID}/${m.id}/${i}.jpg`, position: i, created_at: iso(now) });
   db.memory_comments.push({ id: 'c1', memory_id: 'm1', couple_id: CID, author_id: B, body: 'El mejor atardecer del año.', created_at: iso(now) });
   const wish = (id: string, title: string, category: string, extra: Row = {}): Row => ({
-    id, couple_id: CID, created_by: A, title, category, place_name: null, place_lat: null, place_lng: null, link: null, notes: null, date_id: null, done_at: null, created_at: iso(now), ...extra,
+    id, couple_id: CID, created_by: A, title, category, place_name: null, place_lat: null, place_lng: null, link: null, notes: null, date_id: null, done_at: null, photos: [], created_at: iso(now), ...extra,
   });
   db.wishes.push(
-    wish('w1', 'Probar el ramen de Barranco', 'Restaurantes', { created_by: B, place_name: 'Ramen Kenji', place_lat: -12.14, place_lng: -77.02, link: 'https://instagram.com', notes: 'Pedir el tonkotsu picante' }),
+    wish('w1', 'Probar el ramen de Barranco', 'Restaurantes', {
+      created_by: B, place_name: 'Ramen Kenji', place_lat: -12.14, place_lng: -77.02, link: 'https://instagram.com', notes: 'Pedir el tonkotsu picante',
+      photos: [`${CID}/w1/a.jpg`, `${CID}/w1/b.jpg`],
+    }),
     wish('w2', 'Viaje a Cusco', 'Viajes', { notes: 'En mayo, antes de las lluvias' }),
     wish('w3', 'Parque de la Reserva (circuito mágico del agua, de noche)', 'Parques', { place_name: 'Parque de la Reserva', date_id: 'd2' }),
     wish('w4', 'Jockey Plaza', 'Centros comerciales', { created_by: B }),
@@ -236,7 +239,7 @@ export class MockBackend {
           id: `new-${table}-${++this.n}`,
           created_at: new Date().toISOString(),
           ...(table === 'dates' ? { reminders_sent: [], rescheduled_at: null, status: 'proposed' } : {}),
-          ...(table === 'wishes' ? { done_at: null, date_id: null } : {}),
+          ...(table === 'wishes' ? { done_at: null, date_id: null, photos: [] } : {}),
           ...b,
           ...(['dates', 'memories', 'wishes', 'special_dates'].includes(table) ? { created_by: A } : {}),
         }));

@@ -43,6 +43,7 @@ const SCREENS: { name: string; state: State; path: string }[] = [
   { name: 'cita-propia', state: 'ok', path: '/cita/d2' },
   { name: 'cita-por-aceptar', state: 'ok', path: '/cita/d3' },
   { name: 'deseo', state: 'ok', path: '/deseos/w1' },
+  { name: 'editar-deseo', state: 'ok', path: '/deseos/w1/editar' },
   { name: 'nuevo-recuerdo', state: 'ok', path: '/recuerdo/nuevo' },
   { name: 'nuevo-deseo', state: 'ok', path: '/deseos/nuevo' },
   { name: 'mis-datos', state: 'ok', path: '/mis-datos' },

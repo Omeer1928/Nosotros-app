@@ -22,6 +22,7 @@ const SCREENS: [string, State, string][] = [
   ['editar recuerdo', 'ok', '/recuerdo/m1/editar'],
   ['detalle de cita', 'ok', '/cita/d3'],
   ['detalle de deseo', 'ok', '/deseos/w1'],
+  ['modificar deseo', 'ok', '/deseos/w1/editar'],
   ['nuevo recuerdo', 'ok', '/recuerdo/nuevo'],
   ['nuevo deseo', 'ok', '/deseos/nuevo'],
   ['mis datos', 'ok', '/mis-datos'],

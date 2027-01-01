@@ -6,8 +6,8 @@ import { clearDraft, hasDraft, hasDraftPhotos } from '@/lib/draft';
 export function DraftNotice({ scope, photos = false }: { scope: string; photos?: boolean }) {
   const [show, setShow] = useState(() => hasDraft(scope));
   useEffect(() => {
-    if (photos && !show) void hasDraftPhotos().then((has) => has && setShow(true));
-  }, [photos, show]);
+    if (photos && !show) void hasDraftPhotos(scope).then((has) => has && setShow(true));
+  }, [photos, show, scope]);
   if (!show) return null;
   return (
     <div role="status" className="flex items-center justify-between gap-3 rounded-2xl bg-plum-soft px-4 py-2.5 text-[13px] text-ink2">

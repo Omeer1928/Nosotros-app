@@ -52,13 +52,15 @@ export function clearDraft(scope = '') {
   } catch {
     /* nada */
   }
-  if (!scope || PHOTOS_KEY.startsWith(PREFIX + scope)) void del(PHOTOS_KEY).catch(() => {});
+  for (const key of PHOTO_SCOPES.map(photosKey)) if (key.startsWith(PREFIX + scope)) void del(key).catch(() => {});
 }
 
-const PHOTOS_KEY = `${PREFIX}recuerdo:fotos`;
+const PHOTO_SCOPES = ['recuerdo:', 'deseo:'];
+const photosKey = (scope: string) => `${PREFIX}${scope}fotos`;
 
-/** Fotos elegidas para un recuerdo nuevo: se recuperan al volver a abrir el formulario. */
-export function useDraftPhotos(max: number, enabled = true) {
+/** Fotos elegidas en un formulario nuevo (recuerdo o deseo): se recuperan al volver a abrirlo. */
+export function useDraftPhotos(max: number, enabled = true, scope = 'recuerdo:') {
+  const PHOTOS_KEY = photosKey(scope);
   const [files, setFiles] = useState<File[]>([]);
   const [loaded, setLoaded] = useState(!enabled);
 
@@ -72,19 +74,19 @@ export function useDraftPhotos(max: number, enabled = true) {
     return () => {
       alive = false;
     };
-  }, [max, enabled]);
+  }, [max, enabled, PHOTOS_KEY]);
 
   useEffect(() => {
     if (!enabled || !loaded) return; // no pisar lo guardado antes de leerlo
     (files.length ? set(PHOTOS_KEY, files) : del(PHOTOS_KEY)).catch(() => {});
-  }, [files, loaded, enabled]);
+  }, [files, loaded, enabled, PHOTOS_KEY]);
 
   return [files, setFiles, loaded] as const;
 }
 
-export async function hasDraftPhotos() {
+export async function hasDraftPhotos(scope = 'recuerdo:') {
   try {
-    return ((await get<File[]>(PHOTOS_KEY))?.length ?? 0) > 0;
+    return ((await get<File[]>(photosKey(scope)))?.length ?? 0) > 0;
   } catch {
     return false;
   }

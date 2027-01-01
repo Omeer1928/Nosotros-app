@@ -14,3 +14,4 @@ export const supabase = createClient<Database>(url ?? 'http://localhost', key ??
 
 export const MEMORIES_BUCKET = 'memories';
 export const AVATARS_BUCKET = 'avatars';
+export const WISHES_BUCKET = 'wishes';

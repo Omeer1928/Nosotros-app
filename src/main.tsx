@@ -19,6 +19,7 @@ import Deseos from '@/routes/deseos';
 import Inicio from '@/routes/inicio';
 import Cita from '@/routes/cita';
 import Deseo from '@/routes/deseo';
+import EditarDeseo from '@/routes/editar-deseo';
 import EditarRecuerdo from '@/routes/editar-recuerdo';
 import Login from '@/routes/login';
 import NuevaClave from '@/routes/nueva-clave';
@@ -133,6 +134,7 @@ const router = createBrowserRouter([
               { path: '/recuerdo/nuevo', element: <NuevoRecuerdo />, handle: { modal: 'md' } satisfies ModalHandle },
               { path: '/deseos/nuevo', element: <NuevoDeseo />, handle: { modal: 'md' } satisfies ModalHandle },
               { path: '/deseos/:id', element: <Deseo />, handle: { modal: 'md' } satisfies ModalHandle },
+              { path: '/deseos/:id/editar', element: <EditarDeseo />, handle: { modal: 'md' } satisfies ModalHandle },
               { path: '/cita/:id', element: <Cita />, handle: { modal: 'md' } satisfies ModalHandle },
               { path: '/recuerdo/:id', element: <Recuerdo />, handle: { modal: 'lg' } satisfies ModalHandle },
               { path: '/recuerdo/:id/editar', element: <EditarRecuerdo />, handle: { modal: 'md' } satisfies ModalHandle },

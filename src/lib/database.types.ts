@@ -61,6 +61,8 @@ export type Wish = {
   notes: string | null;
   date_id: string | null;
   done_at: string | null;
+  /** Fotos en el bucket "wishes" (pareja/deseo/foto.jpg), en orden */
+  photos: string[];
   created_at: string;
 };
 

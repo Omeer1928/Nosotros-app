@@ -378,6 +378,63 @@ test.describe('Deseos y fechas importantes', () => {
     expect(mock.writes.some((w) => w.method === 'DELETE' && w.table === 'wishes')).toBe(true);
   });
 
+  test('el detalle de un deseo muestra sus fotos y se pueden ampliar', async ({ page }) => {
+    await open(page, 'ok', '/deseos/w1');
+    await expect(page.getByRole('img', { name: 'Foto 1 de 2' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Foto 2 de 2' })).toBeVisible();
+    await page.getByRole('button', { name: 'Ver foto 2 de 2' }).click();
+    await expect(page.getByRole('dialog', { name: 'Foto' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cerrar foto' }).click();
+    await expect(page.getByRole('dialog', { name: 'Foto' })).toHaveCount(0);
+  });
+
+  test('la tarjeta del deseo muestra su primera foto', async ({ page }) => {
+    await open(page, 'ok', '/deseos');
+    await expect(page.getByRole('link', { name: 'Ver deseo Probar el ramen de Barranco' }).locator('..').locator('img')).toHaveCount(1);
+    await expect(page.getByText('+1')).toBeVisible();
+  });
+
+  test('agregar un deseo con fotos', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos/nuevo');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+    await page.getByLabel('Agregar fotos').setInputFiles([
+      { name: 'a.png', mimeType: 'image/png', buffer: png },
+      { name: 'b.png', mimeType: 'image/png', buffer: png },
+    ]);
+    await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(2);
+    await page.getByLabel('¿Qué quieren hacer o conocer?').fill('Ir a Huacachina');
+    await page.getByRole('button', { name: 'Agregar a la lista' }).click();
+    await expect(page).toHaveURL(/\/deseos$/);
+    const patch = mock.writes.find((w) => w.table === 'wishes' && w.method === 'PATCH')!.body as { photos: string[] };
+    expect(patch.photos).toHaveLength(2);
+    expect(patch.photos[0]).toMatch(/^cccccccc-0000-0000-0000-000000000000\/new-wishes-\d+\/.+\.jpg$/);
+  });
+
+  test('modificar un deseo (aunque lo haya agregado la pareja): datos y quitar una foto', async ({ page }) => {
+    const { mock } = await open(page, 'ok', '/deseos/w1');
+    await page.getByRole('link', { name: 'Modificar' }).click();
+    await expect(page).toHaveURL(/\/deseos\/w1\/editar$/);
+    await expect(page.getByLabel('¿Qué quieren hacer o conocer?')).toHaveValue('Probar el ramen de Barranco');
+    await expect(page.getByLabel('Notas')).toHaveValue('Pedir el tonkotsu picante');
+    await expect(page.getByRole('button', { name: /Quitar foto/ })).toHaveCount(2);
+    await page.getByLabel('¿Qué quieren hacer o conocer?').fill('Ramen Kenji en Barranco');
+    await page.getByRole('button', { name: 'Quitar foto 1' }).click();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page).toHaveURL(/\/deseos\/w1$/);
+    const patches = mock.writes.filter((w) => w.table === 'wishes' && w.method === 'PATCH').map((w) => w.body as Record<string, unknown>);
+    expect(patches[0]).toMatchObject({ title: 'Ramen Kenji en Barranco', notes: 'Pedir el tonkotsu picante' });
+    expect(patches.at(-1)).toEqual({ photos: ['cccccccc-0000-0000-0000-000000000000/w1/b.jpg'] });
+    await expect(page.getByRole('heading', { name: 'Ramen Kenji en Barranco' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Foto 1 de 1' })).toBeVisible();
+  });
+
+  test('modificar un deseo no guarda borrador (no pisa el de un deseo nuevo)', async ({ page }) => {
+    await open(page, 'ok', '/deseos/w2/editar');
+    await page.getByLabel('¿Qué quieren hacer o conocer?').fill('Cambio sin guardar');
+    await page.goto('/deseos/nuevo');
+    await expect(page.getByLabel('¿Qué quieren hacer o conocer?')).toHaveValue('');
+  });
+
   test('un deseo agendado muestra su cita y lleva a ella', async ({ page }) => {
     await open(page, 'ok', '/deseos/w3');
     await page.getByRole('link', { name: /Agendado: Cena en Barranco/ }).click();

@@ -367,7 +367,8 @@ describe('Archivos (storage)', () => {
   });
   it('los buckets son privados con límite de tamaño y solo imágenes', async () => {
     const r = (await db.query<{ id: string; public: boolean; allowed_mime_types: string[] }>(`select id, public, allowed_mime_types from storage.buckets order by id`)).rows;
-    expect(r.map((x) => x.public)).toEqual([false, false]);
+    expect(r.map((x) => x.id)).toEqual(['avatars', 'memories', 'wishes']);
+    expect(r.map((x) => x.public)).toEqual([false, false, false]);
     for (const x of r) expect(x.allowed_mime_types).toEqual(['image/jpeg', 'image/png', 'image/webp']);
   });
 });
@@ -384,6 +385,21 @@ describe('Lista de deseos', () => {
     await as(A, `update wishes set date_id = $1`, [d.id]);
     await as(B, `update wishes set done_at = now()`);
     expect(await one(A, `select date_id is not null d, done_at is not null h from wishes`)).toEqual({ d: true, h: true });
+  });
+  it('los dos pueden modificar un deseo y ponerle hasta 6 fotos', async () => {
+    const w = await one(A, `insert into wishes (couple_id, created_by, title, photos) values ('${CID}', '${A}', 'Con fotos', '{a.jpg}') returning id`);
+    await as(B, `update wishes set title = 'Con fotos (editado)', photos = '{a.jpg,b.jpg}' where id = $1`, [w.id]);
+    expect(await one(A, `select title, photos from wishes where id = $1`, [w.id])).toEqual({ title: 'Con fotos (editado)', photos: ['a.jpg', 'b.jpg'] });
+    expect(await fails(as(A, `update wishes set photos = '{1,2,3,4,5,6,7}' where id = $1`, [w.id]))).toBe(true);
+  });
+  it('fotos de deseos: la pareja sube y borra en su carpeta; un tercero no', async () => {
+    const path = `${CID}/w/1.jpg`;
+    await as(A, `insert into storage.objects (bucket_id, name) values ('wishes', $1)`, [path]);
+    expect(await as(B, `select name from storage.objects where bucket_id = 'wishes'`)).toEqual([{ name: path }]);
+    expect(await as(C, `select name from storage.objects where bucket_id = 'wishes'`)).toEqual([]);
+    expect(await fails(as(C, `insert into storage.objects (bucket_id, name) values ('wishes', $1)`, [`${CID}/w/2.jpg`]))).toBe(true);
+    await as(B, `delete from storage.objects where name = $1`, [path]);
+    expect(await as(A, `select name from storage.objects where bucket_id = 'wishes'`)).toEqual([]);
   });
   it('un tercero no ve ni toca la lista', async () => {
     expect(await as(C, `select * from wishes`)).toEqual([]);

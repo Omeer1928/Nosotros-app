@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { IconCalendar, IconCheck, IconLink, IconPin, IconTrash } from '@/components/icons';
+import { IconCalendar, IconCheck, IconClose, IconEdit, IconLink, IconPin, IconTrash } from '@/components/icons';
 import { Card, Page, Spinner, TopBar } from '@/components/ui';
 import { catOf } from '@/components/wish-categories';
 import { useApp } from '@/hooks/app';
-import { useDate, useDeleteWish, useSaveWish, useWishes } from '@/hooks/data';
+import { useDate, useDeleteWish, useSaveWish, useSignedUrls, useWishes } from '@/hooks/data';
 import { cx } from '@/lib/cx';
 import { firstName, fmt } from '@/lib/dates';
 import { mapsUrl } from '@/lib/reminders';
+import { WISHES_BUCKET } from '@/lib/supabase';
 
 /** Detalle de un deseo de la lista: todo lo guardado y sus acciones (agendar, hecho, eliminar). */
 export default function Deseo() {
@@ -19,6 +21,8 @@ export default function Deseo() {
   const del = useDeleteWish();
   const wish = wishes.data?.find((w) => w.id === id);
   const linked = useDate(wish?.date_id ?? undefined);
+  const photos = useSignedUrls(WISHES_BUCKET, wish?.photos ?? []);
+  const [zoom, setZoom] = useState<number | null>(null);
 
   if (!wishes.data) return <Spinner />;
   if (!wish) {
@@ -44,6 +48,21 @@ export default function Deseo() {
   return (
     <Page size="lg">
       <TopBar title="Deseo" close />
+
+      {wish.photos.length ? (
+        <div className="-mx-5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto scroll-px-5 px-5 [scrollbar-width:none] md:mx-0 md:px-0" role="region" aria-label="Fotos del deseo" tabIndex={0}>
+          {wish.photos.map((p, i) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setZoom(i)}
+              aria-label={`Ver foto ${i + 1} de ${wish.photos.length}`}
+              className={cx('shrink-0 snap-start overflow-hidden rounded-[22px] bg-soft', wish.photos.length === 1 ? 'aspect-[4/3] w-full' : 'aspect-[3/4] w-[62%] max-w-[260px]')}>
+              {photos.data?.[p] ? <img src={photos.data[p]} alt={`Foto ${i + 1} de ${wish.photos.length}`} className="size-full object-cover" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="flex items-start gap-3.5">
         <span className={cx('flex size-14 shrink-0 items-center justify-center rounded-2xl', tone)}>
@@ -116,13 +135,24 @@ export default function Deseo() {
             </button>
           </div>
         )}
+        <Link to={`/deseos/${wish.id}/editar`} className={cx(btn, 'bg-inverse text-white dark:bg-accent')}>
+          <IconEdit size={17} /> Modificar
+        </Link>
         <button
           type="button"
-          onClick={() => confirm(`¿Eliminar "${wish.title}" de la lista?`) && del.mutate(wish.id, { onSuccess: () => navigate('/deseos', { replace: true }) })}
+          onClick={() => confirm(`¿Eliminar "${wish.title}" de la lista${wish.photos.length ? ' con sus fotos' : ''}?`) && del.mutate(wish, { onSuccess: () => navigate('/deseos', { replace: true }) })}
           className={cx(btn, 'bg-red-soft text-red-text')}>
           <IconTrash size={17} /> Eliminar de la lista
         </button>
       </div>
+      {zoom != null && photos.data?.[wish.photos[zoom]] ? (
+        <div role="dialog" aria-modal="true" aria-label="Foto" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4" onClick={() => setZoom(null)}>
+          <img src={photos.data[wish.photos[zoom]]} alt={`Foto ${zoom + 1} de ${wish.photos.length}`} className="max-h-full max-w-full rounded-2xl object-contain" />
+          <button type="button" aria-label="Cerrar foto" onClick={() => setZoom(null)} className="pt-safe absolute top-4 right-4 flex size-11 items-center justify-center rounded-full bg-white/15 text-white">
+            <IconClose />
+          </button>
+        </div>
+      ) : null}
     </Page>
   );
 }

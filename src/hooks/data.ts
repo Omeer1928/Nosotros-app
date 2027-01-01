@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import type { CoupleDate, DateStatus, Memory, MemoryComment, Profile, SpecialDate, Wish } from '@/lib/database.types';
-import { AVATARS_BUCKET, MEMORIES_BUCKET, supabase } from '@/lib/supabase';
+import { AVATARS_BUCKET, MEMORIES_BUCKET, supabase, WISHES_BUCKET } from '@/lib/supabase';
 
 // ─── Sesión ──────────────────────────────────────────────
 export function useSession() {
@@ -384,12 +384,54 @@ export function useSaveWish() {
   });
 }
 
+/** Eliminar un deseo y sus fotos. */
 export function useDeleteWish() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from('wishes').delete().eq('id', id);
+    mutationFn: async (wish: Pick<Wish, 'id' | 'photos'>) => {
+      if (wish.photos?.length) await supabase.storage.from(WISHES_BUCKET).remove(wish.photos);
+      const { error } = await supabase.from('wishes').delete().eq('id', wish.id);
       if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['wishes'] }),
+  });
+}
+
+type WishFields = Pick<Wish, 'title' | 'category' | 'place_name' | 'place_lat' | 'place_lng' | 'link' | 'notes'>;
+
+/**
+ * Crear o editar un deseo con sus fotos.
+ * `keep` = fotos que ya tenía y se conservan (en orden); `photos` = fotos nuevas, van al final.
+ */
+export function useSubmitWish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (w: WishFields & {
+      id?: string;
+      couple_id: string;
+      created_by: string;
+      keep: string[];
+      remove: string[];
+      photos: File[];
+      onProgress?: (done: number, total: number) => void;
+    }) => {
+      const { id, couple_id, created_by, keep, remove, photos, onProgress, ...fields } = w;
+      const row = id
+        ? must(await supabase.from('wishes').update(fields).eq('id', id).select().single())
+        : must(await supabase.from('wishes').insert({ ...fields, couple_id, created_by, photos: [] } as unknown as Wish).select().single());
+      const added: string[] = [];
+      for (const [i, file] of photos.entries()) {
+        const path = `${couple_id}/${row.id}/${Date.now()}-${i}.jpg`;
+        must(await supabase.storage.from(WISHES_BUCKET).upload(path, await compress(file, 1600), { contentType: 'image/jpeg' }));
+        added.push(path);
+        onProgress?.(i + 1, photos.length);
+      }
+      const final = [...keep, ...added];
+      if (added.length || remove.length || final.join() !== (row.photos ?? []).join()) {
+        must(await supabase.from('wishes').update({ photos: final }).eq('id', row.id).select().single());
+      }
+      if (remove.length) await supabase.storage.from(WISHES_BUCKET).remove(remove); // si falla solo queda el archivo
+      return { ...row, photos: final } as Wish;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['wishes'] }),
   });

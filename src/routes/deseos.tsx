@@ -5,12 +5,13 @@ import { IconCalendar, IconCheck, IconGift, IconHeart, IconLink, IconPin, IconPl
 import { WISH_CATEGORIES, catOf } from '@/components/wish-categories';
 import { Button, Card, Chip, Empty, Field, Page, Switch, Title } from '@/components/ui';
 import { useApp } from '@/hooks/app';
-import { useDeleteSpecialDate, useDeleteWish, useSaveSpecialDate, useSaveWish, useSpecialDates, useWishes } from '@/hooks/data';
+import { useDeleteSpecialDate, useDeleteWish, useSaveSpecialDate, useSaveWish, useSignedUrls, useSpecialDates, useWishes } from '@/hooks/data';
 import { cx } from '@/lib/cx';
 import type { Wish } from '@/lib/database.types';
 import { firstName, fmt } from '@/lib/dates';
 import { daysLabel, upcomingSpecialDates } from '@/lib/special';
 import { clearDraft, hasDraft, useDraftState } from '@/lib/draft';
+import { WISHES_BUCKET } from '@/lib/supabase';
 
 export default function Deseos() {
   const [params, setParams] = useSearchParams();
@@ -57,6 +58,8 @@ function Wishes() {
 
   const all = useMemo(() => wishes.data ?? [], [wishes.data]);
   const list = all.filter((w) => (cat === 'Todos' || w.category === cat) && (showDone ? !!w.done_at : !w.done_at));
+  // Primera foto de cada deseo (una sola consulta para toda la lista)
+  const covers = useSignedUrls(WISHES_BUCKET, list.map((w) => w.photos?.[0]));
   const count = (name: string) => all.filter((w) => !w.done_at && (name === 'Todos' || w.category === name)).length;
 
   return (
@@ -77,7 +80,9 @@ function Wishes() {
 
       {list.length ? (
         <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
-          {list.map((w) => <WishCard key={w.id} wish={w} mine={w.created_by === userId} partnerName={firstName(partner?.full_name)} />)}
+          {list.map((w) => (
+            <WishCard key={w.id} wish={w} cover={w.photos?.[0] ? covers.data?.[w.photos[0]] : undefined} mine={w.created_by === userId} partnerName={firstName(partner?.full_name)} />
+          ))}
         </div>
       ) : (
         <Empty
@@ -94,7 +99,7 @@ function Wishes() {
   );
 }
 
-function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; partnerName: string }) {
+function WishCard({ wish, cover, mine, partnerName }: { wish: Wish; cover?: string; mine: boolean; partnerName: string }) {
   const save = useSaveWish();
   const del = useDeleteWish();
   const { Icon, tone } = catOf(wish.category);
@@ -109,9 +114,16 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
       {/* Toda la tarjeta abre el detalle; los botones y enlaces quedan encima */}
       <Link to={`/deseos/${wish.id}`} className="absolute inset-0 rounded-[inherit]" aria-label={`Ver deseo ${wish.title}`} />
       <div className="flex items-start gap-3">
-        <span className={cx('flex size-11 shrink-0 items-center justify-center rounded-2xl', tone)}>
-          <Icon size={20} />
-        </span>
+        {cover ? (
+          <span className="relative size-14 shrink-0">
+            <img src={cover} alt="" className="size-full rounded-2xl object-cover" />
+            {wish.photos.length > 1 ? <span className="absolute -right-1 -bottom-1 rounded-full bg-inverse px-1.5 text-[10px] font-bold text-white">+{wish.photos.length - 1}</span> : null}
+          </span>
+        ) : (
+          <span className={cx('flex size-11 shrink-0 items-center justify-center rounded-2xl', tone)}>
+            <Icon size={20} />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="text-[15px] leading-snug font-bold">{wish.title}</p>
           <p className="mt-0.5 text-xs font-medium text-muted">
@@ -139,7 +151,7 @@ function WishCard({ wish, mine, partnerName }: { wish: Wish; mine: boolean; part
         <button
           type="button"
           aria-label={`Eliminar ${wish.title}`}
-          onClick={() => confirm(`¿Eliminar "${wish.title}" de la lista?`) && del.mutate(wish.id)}
+          onClick={() => confirm(`¿Eliminar "${wish.title}" de la lista?`) && del.mutate(wish)}
           className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full text-muted">
           <IconTrash />
         </button>
